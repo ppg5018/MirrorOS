@@ -1,5 +1,6 @@
 const express = require('express')
 const router  = express.Router()
+const { percent } = require('../utils/percent')
 const { getValidToken, isConnected, getUserInfo } = require('../helpers/spotify-auth')
 const BoundedCache = require('../utils/bounded-cache')
 
@@ -346,7 +347,7 @@ router.post('/control', safe(async (req, res) => {
     case 'prev':    await spotify('POST', '/me/player/previous' + devQ); break
     case 'volume':
       await spotify('PUT',
-        '/me/player/volume?volume_percent=' + Math.min(100, Math.max(0, parseInt(value) || 50)) + dev)
+        '/me/player/volume?volume_percent=' + percent(value, 50) + dev)
       break
     case 'shuffle':
       await spotify('PUT', '/me/player/shuffle?state=' + (value ? 'true' : 'false') + dev)
@@ -409,13 +410,16 @@ router.get('/position', safe(async (req, res) => {
 
   const token = await (require('../helpers/spotify-auth').getValidToken)()
   if (!token) {
-    // Mock data for testing without Spotify
-    const mock = {
+    // SPOTIFY_MOCK=true pretends a song is playing, for working on karaoke
+    // without an account. Never on by default: it would show a song nobody plays.
+    if (process.env.SPOTIFY_MOCK !== 'true') {
+      return res.json({ position_ms: 0, is_playing: false, track: null, connected: false })
+    }
+    return res.json({
       position_ms: Date.now() % 278000,   // cycles within song length
       is_playing:  true,
       track: { name: 'Tum Hi Ho', artist: 'Arijit Singh', album: 'Aashiqui 2', duration_ms: 278000 }
-    }
-    return res.json(mock)
+    })
   }
 
   const data = await spotify('GET', '/me/player/currently-playing')
@@ -466,12 +470,13 @@ router.get('/analysis', safe(async (req, res) => {
 // ── GET /api/spotify/playlists ────────────────────────────────
 router.get('/playlists', safe(async (req, res) => {
   const data = await spotify('GET', '/me/playlists?limit=20')
-  const playlists = (data.items || []).map(item => ({
+  const playlists = (data.items || []).filter(Boolean).map(item => ({
     id:         item.id,
     name:       item.name,
     uri:        item.uri,
-    trackCount: item.tracks.total,
-    coverUrl:   item.images[0]?.url || null
+    // Spotify renamed `tracks` to `items` for newer apps; accept either.
+    trackCount: (item.items || item.tracks)?.total ?? null,
+    coverUrl:   item.images?.[0]?.url || null
   }))
   res.json({ playlists })
 }))

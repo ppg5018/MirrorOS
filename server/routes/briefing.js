@@ -1,6 +1,6 @@
 const express = require('express')
 const router = express.Router()
-const { triggerBriefing, getBriefingStatus, getNextBriefingTime } = require('../scheduler')
+const { triggerBriefing, getBriefingStatus, getNextBriefingTime, briefingCron } = require('../scheduler')
 const logger = require('../logger')
 
 // POST /api/briefing — trigger via curl or companion app (e.g. curl -X POST localhost:3000/api/briefing)
@@ -29,7 +29,7 @@ router.get('/status', (req, res) => {
   res.json({
     ...getBriefingStatus(),
     nextBriefing: getNextBriefingTime(),
-    scheduledTime: process.env.BRIEFING_CRON || '0 7 * * *',
+    scheduledTime: briefingCron(),
     timezone: 'Asia/Kolkata'
   })
 })

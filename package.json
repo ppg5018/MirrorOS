@@ -26,6 +26,9 @@
     "setup:fitness": "node scripts/setup-fitness.js",
     "spotify:devices": "node scripts/spotify-devices.js"
   },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.55.0",
     "@hapi/boom": "^10.0.1",

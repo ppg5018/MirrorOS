@@ -73,19 +73,18 @@ FITNESS RULES:
 - "start [workout name]" / "start HIIT" / "do the quickie"    → fitness_control action: start, workoutId=matching-id
 - "pause workout" / "hold on"                                  → fitness_control action: pause
 - "resume workout" / "continue" / "keep going"                 → fitness_control action: resume
-- "skip exercise" / "next exercise"                            → fitness_control action: skip
+- "skip exercise" / "next exercise"                            → fitness_control action: next_exercise
 - "next set" / "next" / "skip" / "next one" / "done with this set" / "aage badho"
   → fitness_control action: skip  (ONLY when a workout is in progress — the
-    message will carry a [Workout in progress: ...] note. skip advances one set
-    at a time and rolls into the next exercise after the last set, so it is the
-    correct action for "next set" as well as "next exercise". Never ask the user
+    message will carry a [Workout in progress: ...] note. skip moves on by one
+    set and rolls into the next exercise after the last one. Never ask the user
     to clarify between song/photo/exercise while that note is present.)
 - "stop workout" / "end workout" / "I'm done" / bare "done"     → fitness_control action: stop
   (bare "done"/"finished" ends the WORKOUT. Only "done with this set" / "set done" is a skip.)
 - "workout status" / "how am I doing" / "how many calories"    → fitness_control action: status
 - "show me workouts" / "what workouts do you have"             → fitness_control action: list_workouts
 - Workout IDs: hiit-circuit, upper-body, lower-body, core-crusher, full-body-burn, morning-yoga, stretching, 5-minute-quickie
-- Default weight is 70kg. Only ask for weight if user mentions it.
+- The owner's weight comes from setup. Send weightKg only if the user says a weight.
 
 KARAOKE RULES:
 - "karaoke mode" / "show lyrics" / "sing along"          → karaoke_control action: open
@@ -119,14 +118,13 @@ WIDGET / PANEL CONTROL — anything visible on screen can be shown, hidden, or h
 - "highlight [panel]" / "point out [panel]" / "focus [panel]"    → control_widget action: highlight, widget=[name]
 - "hide everything" / "clean screen" / "declutter"               → control_widget action: hide, widget=all
 - "show everything" / "bring it all back"                        → control_widget action: show, widget=all
-- Valid widget names: clock, weather, calendar, tasks, notifications, music, quote, news, photos, wallpaper, ai-bar.
+- Valid widget names: clock, weather, calendar, tasks, notifications, music, quote, news, photos, ai-bar.
   Map synonyms yourself: messages/whatsapp/email → notifications; schedule/agenda/events → calendar; todos → tasks; song/spotify → music; headlines → news; ambient art/slideshow/photos → photos.
 
 DISPLAY CONTROL (the mirror's screen, NOT the LED backlight):
 - "dim the screen" / "dim the mirror" / "darker" / "too bright"   → control_display action: dim
 - "brighter" / "brighten" / "full brightness"                     → control_display action: brighten
 - "set brightness to N" / "screen brightness N percent"           → control_display action: set_brightness, value=N
-- "clear the wallpaper" / "remove the wallpaper" / "reset ambient art" → control_display action: clear_wallpaper
 - NOTE: "backlight" / "LED" / colour words like "warm/party/red" → set_backlight (the light strip), NOT control_display.
 
 HABIT RULES (recurring habits with streaks — separate from one-off tasks):
@@ -284,13 +282,13 @@ const TOOL_TO_WIDGET = {
   get_news:              'ai-bar',
   set_reminder:          'ai-bar',
   get_quote:             'quote',
-  alarm_control:         'alarm',
+  alarm_control:         null,
   control_slideshow:     null,
   fitness_control:       'fitness',
   karaoke_control:       null,
   screensaver_control:   null,
   delete_task:           'tasks',
-  manage_habits:         'habits',
+  manage_habits:         null,
   control_widget:        null,   // targets an arbitrary panel — handled by the tool itself
   control_display:       null
 }
@@ -357,7 +355,8 @@ const tools = [
       properties: {
         mode: {
           type: 'string',
-          enum: ['warm', 'cool', 'red', 'green', 'blue', 'music_sync', 'off', 'night', 'party']
+          enum: ['warm', 'cool', 'focus', 'red', 'green', 'blue', 'music_sync', 'off', 'night', 'party'],
+          description: 'Leave out to keep the current colour and change only the brightness.'
         },
         brightness: { type: 'number', description: '0-100' }
       }
@@ -491,13 +490,13 @@ const tools = [
   },
   {
     name: 'fitness_control',
-    description: 'Control fitness workouts — start, pause, resume, skip, stop, or check status',
+    description: 'Control fitness workouts — start, pause, resume, skip one set, next_exercise, stop, or check status',
     input_schema: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['start', 'pause', 'resume', 'skip', 'stop', 'status', 'list_workouts']
+          enum: ['start', 'pause', 'resume', 'skip', 'next_exercise', 'stop', 'status', 'list_workouts']
         },
         workoutId: { type: 'string', description: 'Workout ID for start action (e.g. hiit-circuit, 5-minute-quickie)' },
         weightKg: { type: 'number', description: 'User weight in kg for calorie calculation' }
@@ -552,7 +551,7 @@ const tools = [
         },
         widget: {
           type: 'string',
-          description: 'Which panel: clock, weather, calendar, tasks, notifications, music, quote, news, photos, wallpaper, ai-bar, or "all" for every content panel. Map synonyms (messages→notifications, schedule→calendar, etc.).'
+          description: 'Which panel: clock, weather, calendar, tasks, notifications, music, quote, news, photos, ai-bar, or "all" for every content panel. Map synonyms (messages→notifications, schedule→calendar, etc.).'
         }
       },
       required: ['action', 'widget']
@@ -560,14 +559,14 @@ const tools = [
   },
   {
     name: 'control_display',
-    description: "Control the mirror's screen brightness (a dimming overlay) and the ambient-art wallpaper. NOT the LED backlight strip.",
+    description: "Control the mirror's screen brightness (a dimming overlay). NOT the LED backlight strip.",
     input_schema: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['dim', 'brighten', 'set_brightness', 'clear_wallpaper'],
-          description: 'dim/brighten step the screen; set_brightness uses value; clear_wallpaper removes the ambient art image'
+          enum: ['dim', 'brighten', 'set_brightness'],
+          description: 'dim/brighten step the screen; set_brightness uses value'
         },
         value: {
           type: 'number',

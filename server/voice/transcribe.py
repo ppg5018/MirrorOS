@@ -22,6 +22,7 @@ Exit codes:
 import sys
 import os
 import re
+import unicodedata
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -63,7 +64,9 @@ def _clean(text):
     text = re.sub(r'\(.*?\)', '', text)      # (inaudible), etc.
     text = re.sub(r'\s+', ' ', text)
     text = text.strip(' .,').strip()
-    return text if len(text) >= 3 else ''
+    # "No", "OK" and "Hi" are real answers; a single letter is noise.
+    letters = sum(unicodedata.category(c)[0] in 'LMN' for c in text)   # M: Hindi vowel signs
+    return text if letters >= 2 else ''
 
 
 def boost_audio(wav_path, gain=2.0):

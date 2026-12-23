@@ -2,13 +2,21 @@ const cron = require('node-cron')
 const fetch = require('node-fetch')
 const logger = require('./logger')
 const { speakText } = require('./speech')
+const { readUser } = require('./user-config')
+const { nextCronTime } = require('./utils/next-cron')
 
 const BASE = `http://localhost:${process.env.PORT || 3000}`
 
-// Override via .env: e.g. BRIEFING_CRON="30 6 * * *" for 6:30am
-const BRIEFING_CRON = process.env.BRIEFING_CRON || '0 7 * * *'
+// The time picked in the setup wizard wins; BRIEFING_CRON in .env is for mirrors
+// that never ran the wizard (e.g. "30 6 * * *" for 6:30am).
+function briefingCron() {
+  const m = /^(\d{2}):(\d{2})$/.exec(readUser().briefingTime || '')
+  if (m) return `${Number(m[2])} ${Number(m[1])} * * *`
+  return process.env.BRIEFING_CRON || '0 7 * * *'
+}
 
 let scheduledJob = null
+let jobIo = null
 let lastBriefingTime = null
 let briefingInProgress = false
 
@@ -119,10 +127,28 @@ function shouldAutoTrigger() {
   const beforeEnd  = hour < endHour || (hour === endHour && min <= endMin)
   if (!afterStart || !beforeEnd) return false
 
-  const COOLDOWN_MS = parseInt(process.env.BRIEFING_COOLDOWN_HOURS || '2') * 60 * 60 * 1000
-  if (lastBriefingTime && (Date.now() - lastBriefingTime) < COOLDOWN_MS) return false
+  return !inCooldown()
+}
 
-  return true
+// True while a recent briefing makes another one pointless.
+function inCooldown() {
+  const hours = parseFloat(process.env.BRIEFING_COOLDOWN_HOURS || '2')
+  return !!lastBriefingTime && Date.now() - lastBriefingTime < hours * 60 * 60 * 1000
+}
+
+// The fixed daily time. Motion may already have triggered today's briefing a few
+// minutes earlier, so it obeys the same cooldown.
+async function triggerScheduledBriefing(io) {
+  if (briefingInProgress || inCooldown()) {
+    logger.info('[scheduler] Scheduled briefing skipped — one was just given')
+    return { skipped: true }
+  }
+  briefingInProgress = true
+  try {
+    return await triggerBriefing(io)
+  } finally {
+    briefingInProgress = false
+  }
 }
 
 async function triggerBriefingFromPIR(io) {
@@ -153,9 +179,7 @@ function getBriefingStatus() {
   return {
     lastBriefingTime,
     briefingInProgress,
-    cooldownActive: lastBriefingTime
-      ? (Date.now() - lastBriefingTime) < (parseInt(process.env.BRIEFING_COOLDOWN_HOURS || '2') * 60 * 60 * 1000)
-      : false,
+    cooldownActive: inCooldown(),
     pirTriggerEnabled: process.env.BRIEFING_PIR_TRIGGER !== 'false',
     windowStart:   parseInt(process.env.BRIEFING_WINDOW_START   || '6'),
     windowEnd:     parseInt(process.env.BRIEFING_WINDOW_END     || '9'),
@@ -163,30 +187,41 @@ function getBriefingStatus() {
   }
 }
 
-// ── Next 7am in IST ────────────────────────────────────────
+// ISO time of the next fixed briefing, or null if the schedule can't be read.
 function getNextBriefingTime() {
-  // Calculate next 7:00am IST (UTC+5:30)
-  const now = new Date()
-  const istOffset = 5.5 * 60 * 60 * 1000
-  const istNow = new Date(now.getTime() + istOffset)
+  const next = nextCronTime(briefingCron())
+  return next ? next.toISOString() : null
+}
 
-  const next = new Date(istNow)
-  next.setUTCHours(1, 30, 0, 0) // 7:00am IST = 01:30 UTC
-  if (next <= istNow) next.setUTCDate(next.getUTCDate() + 1)
+function scheduleBriefing() {
+  const expression = briefingCron()
+  if (!cron.validate(expression)) {
+    logger.error(`[scheduler] Bad briefing schedule "${expression}" — no fixed briefing`)
+    return
+  }
+  scheduledJob = cron.schedule(expression, () => {
+    triggerScheduledBriefing(jobIo)
+      .catch(err => logger.error(`[scheduler] Scheduled briefing failed: ${err.message}`))
+  }, { scheduled: true, timezone: 'Asia/Kolkata' })
 
-  return new Date(next.getTime() - istOffset).toISOString()
+  logger.info(`[scheduler] Morning briefing scheduled: "${expression}" (Asia/Kolkata)`)
+  logger.info(`[scheduler] Next briefing: ${getNextBriefingTime()}`)
+}
+
+// Call after the briefing time changes. Does nothing before start().
+function reschedule() {
+  if (!scheduledJob) return
+  scheduledJob.stop()
+  scheduledJob = null
+  scheduleBriefing()
 }
 
 // ── Start scheduler ────────────────────────────────────────
 function start(io) {
   if (scheduledJob) return
 
-  scheduledJob = cron.schedule(BRIEFING_CRON, () => {
-    triggerBriefing(io)
-  }, { scheduled: true, timezone: 'Asia/Kolkata' })
-
-  logger.info(`[scheduler] Morning briefing scheduled: "${BRIEFING_CRON}" (Asia/Kolkata)`)
-  logger.info(`[scheduler] Next briefing: ${getNextBriefingTime()}`)
+  jobIo = io
+  scheduleBriefing()
 
   // At local midnight, push a fresh habits view so the widget rolls over to the
   // new day (today's checkmarks reset while streaks carry over). Derived state
@@ -210,4 +245,8 @@ function stop() {
   }
 }
 
-module.exports = { start, stop, triggerBriefing, triggerBriefingFromPIR, getBriefingStatus, getNextBriefingTime }
+module.exports = {
+  start, stop, reschedule, briefingCron,
+  triggerBriefing, triggerScheduledBriefing, triggerBriefingFromPIR,
+  getBriefingStatus, getNextBriefingTime
+}

@@ -582,7 +582,7 @@
   <button class="btn btn-continue" id="btn-continue" onclick="goContinue()">Continue →</button>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<script src="/vendor/qrcode.min.js"></script>
 <script>
 // ── State ──────────────────────────────────────────────────
 let currentStep = 1
@@ -1453,7 +1453,8 @@ async function testBriefing() {
   btn.style.pointerEvents = 'none'
   res.textContent = 'Playing on mirror...'
   try {
-    await fetch('/api/briefing', { method: 'POST' })
+    const reply = await fetch('/api/briefing', { method: 'POST' })
+    if (!reply.ok) throw new Error('HTTP ' + reply.status)
     res.textContent = 'Playing on mirror ✓'
     btn.classList.add('done')
     onTestDone()

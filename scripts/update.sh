@@ -30,7 +30,11 @@ if [ $? -ne 0 ]; then
 fi
 
 # Install any new npm packages
-npm install --production --silent >> $LOG 2>&1
+if ! npm install --omit=dev --silent >> $LOG 2>&1; then
+  # Restarting now could leave the mirror without a package it needs.
+  echo "$(date): npm install failed (Node $(node -v), needs 20 or newer) - not restarting" >> $LOG
+  exit 1
+fi
 
 # Restart PM2 processes
 pm2 restart all >> $LOG 2>&1

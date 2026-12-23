@@ -20,7 +20,7 @@ The Pi runs three PM2 processes: the Node backend, the Python voice loop, and th
 
 | Layer | Tech |
 |---|---|
-| Backend | Node.js (18+), Express 4, Socket.io 4 |
+| Backend | Node.js (**20+**, required by Baileys and `open`), Express 4, Socket.io 4 |
 | Frontend | Vanilla JS — no React, no Vue, no bundler, no build step |
 | AI | Anthropic Claude (`claude-haiku-4-5`) via `@anthropic-ai/sdk` |
 | Wake word | **openWakeWord** (Python, `server/voice/wakeword.py`) — open-source, no cloud, no access key. Default keyword `jarvis`; supports custom `.onnx` models |
@@ -65,6 +65,7 @@ MirrorOS/                         ← on the Pi: /home/mira/Desktop/MirrorOs (lo
 │   ├── reminders.js              ← One-shot spoken reminders, persisted + rescheduled on boot (config/reminders.json)
 │   ├── speech.js                 ← speakText(): queued speak.py calls for reminders + briefings (never rejects)
 │   ├── pairing.js                ← /pair page: 6-digit code shown on the mirror → phone gets the key cookie
+│   ├── user-config.js            ← Reads config/user.json: owner's name, city, weight, briefing time
 │   ├── wakeword.js               ← Active wake phrase + phrases that have a model (mirrors wakeword.py's resolution)
 │   ├── ai/
 │   │   ├── claude.js             ← Claude calls, tool schemas, SYSTEM_PROMPT, conversation memory, TOOL_TO_WIDGET
@@ -81,6 +82,8 @@ MirrorOS/                         ← on the Pi: /home/mira/Desktop/MirrorOs (lo
 │   │   └── history-tracker.js    ← Appends to data/workout-history.ndjson
 │   ├── utils/
 │   │   ├── bounded-cache.js      ← LRU + TTL cache (caps memory on the Pi)
+│   │   ├── percent.js            ← percent(value, fallback) — clamps to 0–100, keeps a real 0
+│   │   ├── next-cron.js          ← Next time a cron expression matches, in IST
 │   │   ├── safe-error.js         ← safeError(err) — strips API keys/paths from URLs before logging
 │   │   ├── system-status.js      ← Real CPU temp, memory, disk, Wi-Fi for /api/status (null when unavailable)
 │   │   ├── network.js            ← getLanIP(), getMirrorBaseURL(), getGoogleRedirectURI()
@@ -113,11 +116,12 @@ MirrorOS/                         ← on the Pi: /home/mira/Desktop/MirrorOs (lo
 │   │   ├── viewport.js           ← Canvas scale + rotation, shared by the dashboard and the workout page
 │   │   ├── pair-overlay.js       ← Shows the pairing code on the mirror
 │   │   ├── mirror-live.js        ← Alarms, replies, reminders and voice status on the workout page
+│   │   ├── companion-controls.js ← Phone app: Spotify card, workout builder, slideshow settings
 │   │   ├── companion-live.js     ← Phone app: real device, workout and memory data ([data-live] elements)
 │   │   ├── socket.js             ← Socket.io client — all dashboard socket listeners
 │   │   ├── spotify-player.js     ← Spotify Connect control (no SDK); polls /devices for the Mira speaker
 │   │   ├── music-widget.js       ← Now Playing widget
-│   │   ├── slideshow.js          ← Ambient photo slideshow
+│   │   ├── slideshow.js          ← Photo gallery panel: rotation, voice control, settings
 │   │   ├── screensaver.js        ← Screensaver / video wallpaper mode
 │   │   ├── alarm-widget.js
 │   │   ├── news-ticker.js
@@ -128,6 +132,8 @@ MirrorOS/                         ← on the Pi: /home/mira/Desktop/MirrorOs (lo
 │   │   ├── karaoke-page.js       ← Full karaoke page logic
 │   │   ├── karaoke-remote.js     ← Phone remote logic
 │   │   └── modes/karaoke.js      ← Dashboard listener — redirects to /karaoke on mode:karaoke
+│   ├── fonts/ + css/fonts.css    ← All fonts and icons, served locally — never link Google Fonts or a CDN
+│   ├── vendor/                   ← lucide, qrcode (local copies; pages must work without internet)
 │   ├── uploads/photos/           ← Slideshow photos (served at /uploads)
 │   └── screensaver/              ← Uploaded videos + thumbnails (served at /screensaver)
 ├── config/                       ← Runtime state + secrets (gitignored)
@@ -205,7 +211,7 @@ Registered in `server/index.js`. All under `/api/*` (guarded except loopback).
 | `/api/tasks` | `routes/tasks.js` | `GET` / `POST` / `DELETE {text}` / `PATCH {text}` (complete) |
 | `/api/habits` | `routes/habits.js` | `GET`, `POST`, `PATCH /check`, `PATCH /uncheck`, `DELETE` — streaks derived, not stored |
 | `/api/alarm` | `routes/alarm.js` | `GET` / `POST` / `PATCH` (enable/disable) / `DELETE`; `POST /snooze`, `POST /stop` |
-| `/api/backlight` | `routes/backlight.js` | `{ mode, brightness }` — fire-and-forget from clients |
+| `/api/backlight` | `routes/backlight.js` | `{ mode?, brightness? }` — fire-and-forget; leaving out `mode` keeps the current colour |
 | `/api/voice` | `routes/voice.js` | **Main AI entry** — `POST { text }` → Claude → tool → `{ reply, tool }`; also `POST /state`, `POST /volume` |
 | `/api/status` | `routes/status.js` | Real device readings (`system`) + which services are connected (`integrations`) |
 | `/api/auth-status` | `routes/auth-status.js` | Which services are connected |
@@ -216,7 +222,7 @@ Registered in `server/index.js`. All under `/api/*` (guarded except loopback).
 | `/api/spotify` | `routes/spotify.js` | See Spotify table below |
 | `/api/quote` | `routes/quote.js` | `GET` current, `POST /refresh`; exports `{ router, setupQuoteCron }` |
 | `/api/photos` | `routes/photos.js` | Slideshow photo CRUD |
-| `/api/fitness` | `routes/fitness.js` | `GET /workouts`, `GET /state`, `POST /start`, `POST /action` |
+| `/api/fitness` | `routes/fitness.js` | `GET /workouts`, `GET /state`, `POST /start`, `POST /action` (`pause` / `resume` / `skip` = one set / `next_exercise` / `stop`), `POST /workouts` (custom) |
 | `/api/karaoke` | `routes/karaoke.js` | `GET /lyrics?artist=&track=&album=` — LRCLIB fetch + parse, 24h cache |
 | `/api/screensaver` | `routes/screensaver.js` | Upload/list/delete videos, settings, `POST /trigger` |
 | `/api/setup` | `routes/setup.js` | Onboarding: status, user-profile, `GET /wakeword` (active phrase + options), Google/Spotify auth URLs + paste-url, WhatsApp QR, complete |
@@ -241,7 +247,7 @@ Weather, calendar, news and tasks never return samples. When a source is missing
 | `GET /playlists` | User playlists |
 | `GET /devices` | Connect devices + which one is Mira's speaker (`isTarget`) |
 
-`/position` mock (when no Spotify token): cycles `position_ms` via `Date.now() % 278000`, returns "Tum Hi Ho" by Arijit Singh.
+`/position` returns `track: null` without a Spotify token. Set `SPOTIFY_MOCK=true` to get a pretend song ("Tum Hi Ho") for working on karaoke.
 
 ### Spotify audio routing — how music reaches the mirror
 
@@ -292,13 +298,13 @@ Model: **`claude-haiku-4-5`**. Schemas live in `server/ai/claude.js` (`tools[]`)
 | `get_quote` | Get (`refresh:false`) or generate (`refresh:true`) the daily quote |
 | `get_news` | Headlines from `/api/news` |
 | `morning_briefing` | Aggregates weather + calendar + tasks + WhatsApp |
-| `fitness_control` | start / pause / resume / skip / stop / status / list_workouts |
+| `fitness_control` | start / pause / resume / skip (one set) / next_exercise / stop / status / list_workouts |
 | `karaoke_control` | open / close / fetch_lyrics / play |
 | `screensaver_control` | enter / exit |
 | `control_widget` | show / hide / highlight any panel (or `all`); normalizes spoken synonyms |
-| `control_display` | dim / brighten / set_brightness / clear_wallpaper — the screen overlay, NOT the LED strip |
+| `control_display` | dim / brighten / set_brightness — the screen overlay, NOT the LED strip |
 
-**`control_widget` vs `set_backlight` vs `control_display`:** widgets = on-screen panels; `set_backlight` = the physical LED strip (warm/party/red…); `control_display` = the screen dimming overlay + ambient wallpaper. Keep these distinct.
+**`control_widget` vs `set_backlight` vs `control_display`:** widgets = on-screen panels; `set_backlight` = the physical LED strip (warm/party/red…); `control_display` = the screen dimming overlay. Keep these distinct.
 
 **Adding a new tool:**
 1. Add the schema to the `tools[]` array in `server/ai/claude.js`.
@@ -320,7 +326,7 @@ The tool loop is agentic: one assistant turn may contain multiple `tool_use` blo
 | `tasks-updated` | `{ tasks }` | Task list changed |
 | `habits-updated` | — | Habits changed or midnight rollover |
 | `music-update` | — | Spotify state changed — refetch |
-| `spotify-play` | `{ uri }` | Nudge for dashboards to refresh Now Playing — **does not start playback** |
+| `spotify-play` | `{ uri }` | Nudge for dashboards to refresh Now Playing — the song is already playing, so clients must **not** call `/api/spotify/play` |
 | `spotify-control` | `{ action, value }` | Control Spotify player |
 | `media-pause` / `media-resume` | — | Duck/unduck audio (voice loop) |
 | `mode:karaoke` | `{ track? }` | Go to karaoke page |
@@ -338,7 +344,6 @@ The tool loop is agentic: one assistant turn may contain multiple `tool_use` blo
 | `widget-toggle` | `{ widget, visible }` | Show/hide widget |
 | `widget-highlight` | `{ widget }` | Briefly highlight a widget |
 | `display-brightness` | `{ action, level? }` | Screen dim overlay |
-| `wallpaper-control` | `{ action }` | Ambient art control (e.g. clear) |
 | `quote-update` | `{ text, author }` | New quote |
 | `backlight-change` | `{ mode, brightness }` | LED strip updated |
 | `alarms-updated` | — | Alarm list changed |
@@ -351,6 +356,7 @@ The tool loop is agentic: one assistant turn may contain multiple `tool_use` blo
 | `whatsapp:status` | `{ connected }` | WhatsApp connection state |
 | `whatsapp:message` | `{ id, from, text, … }` | Incoming message |
 | `whatsapp:read` | `{ id }` | Chat dismissed on one screen |
+| `profile-updated` | `{ name }` | Name / city / briefing time saved in setup |
 | `wakeword-changed` | `{ phrase }` | Wake phrase chosen in setup |
 | `pair:show` / `pair:hide` | `{ code, expiresAt }` | Pairing code — **kiosk (loopback) sockets only** |
 | `setup:step-complete` / `setup:complete` | `{ step, success }` | Onboarding progress |
@@ -396,15 +402,15 @@ The dashboard's AI test input bar (`initTestInput()` in `main.js`) bypasses the 
 
 **PIR sensor** (`server/sensors/pir.py`, HC-SR501): controls screen power (`vcgencmd` / `xrandr`), turns the display off after `SCREEN_TIMEOUT` seconds of no motion, and POSTs `/api/sensors/motion`. Falls back to a no-GPIO simulation on dev machines.
 
-**LED strip** (`server/led/controller.py`, WS2812B): invoked as `python3 controller.py <mode> [brightness]` from `/api/backlight`. Modes: warm, cool, night, party, music_sync, red, green, blue, off. Strip not wired yet. Note `LED_PIN = 18` (pin 12) is now the mic's I2S clock — pick another pin when the strip is added.
+**LED strip** (`server/led/controller.py`, WS2812B): invoked as `python3 controller.py <mode> [brightness]` from `/api/backlight`. Modes: warm, cool, focus, night, party, music_sync, red, green, blue, off. Strip not wired yet. Note `LED_PIN = 18` (pin 12) is now the mic's I2S clock — pick another pin when the strip is added.
 
 **Microphone** (INMP441, I2S): VDD→pin 1, GND→pin 6, L/R→pin 9 (GND), SCK→pin 12 (GPIO18), WS→pin 35 (GPIO19), SD→pin 38 (GPIO20). `sudo bash scripts/setup-mic.sh` (run, reboot, run again) enables `dtoverlay=googlevoicehat-soundcard` and writes two ALSA devices to `/etc/asound.conf`. **`mirror_raw`** is the untouched hardware stream (48 kHz/S32 stereo; the mic is on ch0, ch1 is silent) — `wakeword.py` opens it (`MIC_DEVICE=mirror_raw`) and runs its own DSP in `MicDSP`: 100 Hz HPF + 7.2 kHz anti-alias LPF (one stateful SOS filter) → decimate ×3 to 16 kHz → fixed gain `MIC_DSP_GAIN_DB` (+13 dB: -35.5 dBFS speech → -22.5, openWakeWord's trained level) → soft clip → int16. **Not adaptive on purpose**: SNR is only ~11.6 dB, so an RMS-tracking AGC tracks the noise; if distance variation ever matters, use a slow peak-tracker bounded to ~[6, 15] dB, not an RMS loop. **Filter before gain**: ~97% of the mic's noise is below 50 Hz, and gaining it first (the old ALSA chain) clipped the speech away. `MicCapture.read()` is the only place audio is read. **`mirror_mic`** is the same stream with an ALSA softvol gain `MIC_GAIN_DB` (default 12; does not apply to `mirror_raw`) converted to any rate/format, used by `test-mic.py` and `test-voice.sh`. Check the DSP offline against a raw capture with `python3 scripts/check-mic-dsp.py /tmp/speech.wav`. The card is opened exclusively — stop `mirroros-voice` before running other mic tools. The overlay also claims GPIO16 (pin 36); keep it free.
 
 **Scheduler** (`server/scheduler.js`):
-- Fixed briefing via `BRIEFING_CRON` (default `0 7 * * *` IST).
+- Fixed briefing at the time chosen in the setup wizard (`config/user.json`), else `BRIEFING_CRON` (default `0 7 * * *` IST). `reschedule()` applies a new time at once. It is skipped if one was given within the cooldown (e.g. triggered by motion).
 - PIR auto-briefing: fires once when motion is seen inside the morning window (`BRIEFING_WINDOW_START`..`END:END_MIN`), respecting `BRIEFING_COOLDOWN_HOURS` and `BRIEFING_PIR_DELAY_MS`. Disable with `BRIEFING_PIR_TRIGGER=false`.
 - Also schedules midnight habit rollover.
-- Exports: `start(io)`, `stop()`, `triggerBriefing(io)`, `triggerBriefingFromPIR(io)`, `getBriefingStatus()`, `getNextBriefingTime()`.
+- Exports: `start(io)`, `stop()`, `reschedule()`, `briefingCron()`, `triggerScheduledBriefing(io)`, `triggerBriefing(io)`, `triggerBriefingFromPIR(io)`, `getBriefingStatus()`, `getNextBriefingTime()`.
 
 **Persistence subsystems** — all init'd in `index.js` boot after `server.listen`:
 - `alarms.init(io)` — loads `config/alarms.json`, runs a checker every ~15s; one-shot alarms self-remove, recurring repeat. An unanswered alarm stops after `ALARM_RING_MINUTES` (default 5); alarms due meanwhile queue and ring next.
@@ -575,6 +581,8 @@ Navigation between separate pages (fitness, karaoke) uses `window.location.href`
 ## Key Patterns to Know
 
 **Karaoke word sync:** `parseLrc()` in `server/routes/karaoke.js` handles standard and Enhanced LRC. Every line gets a `words[]` array — real timestamps (`<mm:ss.xx>`) or estimated (evenly distributed). Frontend highlights word-by-word.
+
+**Karaoke song changes:** `karaoke-page.js` polls `/api/spotify/position` and calls `loadTrack()` whenever the song differs from the one on screen, so skips and song ends need no extra events.
 
 **Beat visualizer:** `GET /api/spotify/analysis` returns `beats[]` with `ms` timestamps. In `karaoke-page.js`, `beatPulse` (0–1) is set per beat and decays ×0.88/frame; a Gaussian bell makes center bars spike harder than edges.
 

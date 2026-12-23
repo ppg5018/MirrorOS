@@ -4,7 +4,7 @@ MirrorOS — WS2812B LED Strip Controller
 Controls addressable LED strip on GPIO 18.
 
 Usage: python3 controller.py <mode> [brightness]
-Modes: warm, cool, night, party, music_sync, red, green, blue, off
+Modes: warm, cool, focus, night, party, music_sync, red, green, blue, off
 
 Falls back to simulation mode if rpi_ws281x is not available
 (Mac dev machine / no LED strip connected).
@@ -62,6 +62,9 @@ def warm():
 def cool():
     set_all(200, 220, 255)
 
+def focus():
+    set_all(255, 244, 229)   # Bright neutral white for getting ready
+
 def night():
     set_all(0, 30, 10)   # Very dim green — easy on eyes
 
@@ -109,6 +112,7 @@ def music_sync():
 MODES = {
     'warm':       warm,
     'cool':       cool,
+    'focus':      focus,
     'night':      night,
     'party':      party,
     'music_sync': music_sync,

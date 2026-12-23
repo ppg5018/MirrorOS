@@ -24,6 +24,7 @@ config/asx.json
 config/calendar.json
 config/whatsapp-contacts.json
 config/spotify-device.json
+config/slideshow.json
 config/*.bak
 config/_backup_*/
 __pycache__/

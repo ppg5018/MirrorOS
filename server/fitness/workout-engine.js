@@ -8,6 +8,7 @@ const { safeWorkoutPath } = require('../utils/safe-path')
 const WORKOUTS_DIR   = path.join(__dirname, '../../data/workouts')
 const WARMUP_SECONDS = 15
 const SECONDS_PER_REP = 3
+const SUMMARY_MS     = 12000   // how long the summary stays; fitness-ui.js counts down the same 12 s
 
 // Module-level handle to the live engine. server/ai/claude.js needs to know
 // whether a workout is running so it can resolve bare mid-workout commands
@@ -39,6 +40,8 @@ class WorkoutEngine {
   }
 
   start(workoutId, userWeightKg) {
+    // The summary of the last workout is still showing — that one is over.
+    if (this.state === 'complete') this._clearSummary()
     if (this.state !== 'idle') {
       throw new Error('Workout already in progress. Stop current workout first.')
     }
@@ -248,7 +251,20 @@ class WorkoutEngine {
     this._advance()
   }
 
+  // Leave the current exercise, whatever set it is on.
+  nextExercise() {
+    if (this.state === 'warmup') return this.skip()
+    if (!['active', 'rest'].includes(this.state)) {
+      throw new Error('Cannot skip — workout is ' + this.state)
+    }
+    this.restRemaining = 0
+    this.currentSet = this._currentExercise().sets || 1   // _advance() then moves on
+    this._advance()
+  }
+
   stop() {
+    // 'complete' = already stopped and saved; a second tap must not save it again.
+    if (this.state === 'complete') return
     if (this.state === 'idle') {
       throw new Error('No workout in progress')
     }
@@ -279,11 +295,16 @@ class WorkoutEngine {
 
     console.log(`[workout] ${early ? 'stopped early' : 'completed'}: ${session.workoutName} — ${session.caloriesBurned} cal`)
 
-    // Auto-reset to idle after 5 seconds
-    setTimeout(() => {
-      this._reset()
+    this.summaryTimer = setTimeout(() => {
+      this._clearSummary()
       this._emit('fitness:state', this.getState())
-    }, 5000)
+    }, SUMMARY_MS)
+  }
+
+  _clearSummary() {
+    clearTimeout(this.summaryTimer)
+    this.summaryTimer = null
+    this._reset()
   }
 
   getState() {

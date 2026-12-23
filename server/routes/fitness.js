@@ -5,6 +5,7 @@ const path    = require('path')
 
 const { safeWorkoutPath } = require('../utils/safe-path')
 const exerciseLib = require('../fitness/exercise-library')
+const { weightKg: ownerWeight } = require('../user-config')
 
 const DATA_DIR     = path.join(__dirname, '../../data')
 const WORKOUTS_DIR = path.join(DATA_DIR, 'workouts')
@@ -125,7 +126,8 @@ router.get('/status', (req, res) => {
 router.post('/start', (req, res) => {
   const engine = req.app.get('workoutEngine')
   if (!engine) return res.status(500).json({ error: 'Workout engine not initialized' })
-  const { workoutId, weightKg } = req.body
+  const { workoutId } = req.body || {}
+  const weightKg = Number((req.body || {}).weightKg) || ownerWeight()
   if (!workoutId) return res.status(400).json({ error: 'workoutId required' })
   try {
     const result = engine.start(workoutId, weightKg)
@@ -135,15 +137,15 @@ router.post('/start', (req, res) => {
   }
 })
 
-// ── POST /api/fitness/action — pause/resume/skip/stop ──
+// ── POST /api/fitness/action — pause/resume/skip (one set)/next_exercise/stop ──
 router.post('/action', (req, res) => {
   const engine = req.app.get('workoutEngine')
   if (!engine) return res.status(500).json({ error: 'Workout engine not initialized' })
-  const { action } = req.body
-  const valid = ['pause', 'resume', 'skip', 'stop']
-  if (!valid.includes(action)) return res.status(400).json({ error: 'Invalid action' })
+  const { action } = req.body || {}
+  const methods = { pause: 'pause', resume: 'resume', skip: 'skip', next_exercise: 'nextExercise', stop: 'stop' }
+  if (!Object.prototype.hasOwnProperty.call(methods, action)) return res.status(400).json({ error: 'Invalid action' })
   try {
-    engine[action]()
+    engine[methods[action]]()
     res.json(engine.getState())
   } catch (err) {
     res.status(400).json({ error: err.message })

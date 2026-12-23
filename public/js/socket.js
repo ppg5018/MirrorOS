@@ -119,8 +119,10 @@ socket.on('announcement', ({ text }) => {
 // ── Widget toggle (companion app + voice) ───────────────────
 // Most panels are #widget-<name>; a few live under different selectors.
 const WIDGET_SELECTORS = {
-  quote: '.nav-quote',
-  news:  '#news-ticker'
+  music:     '.music-card',
+  quote:     '.quote-block',
+  wallpaper: '#widget-gallery',
+  photos:    '#widget-gallery'
 }
 function resolveWidgetEl(name) {
   if (WIDGET_SELECTORS[name]) return document.querySelector(WIDGET_SELECTORS[name])

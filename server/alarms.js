@@ -279,6 +279,10 @@ function matchAlarms(query) {
   const q = String(query || '').toLowerCase().trim()
   if (!q || q === 'all' || q === 'everything') return alarms.slice()
 
+  // The phone app passes the alarm's own id, so two alarms at 7:00 stay separate.
+  const byId = alarms.filter(a => a.id === q)
+  if (byId.length) return byId
+
   const asTime = normalizeTime(q)
   if (asTime) return alarms.filter(a => a.time === asTime)
 

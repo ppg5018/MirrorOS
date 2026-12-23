@@ -393,6 +393,10 @@ body {
   transition: opacity .9s ease;
 }
 .gallery-slide.active { opacity: 1; }
+.gallery-frame[data-transition="slide"] .gallery-slide { transform: translateX(-100%); transition: transform .9s ease, opacity .9s ease; }
+.gallery-frame[data-transition="slide"] .gallery-slide.active { transform: none; }
+.gallery-frame[data-transition="zoom"] .gallery-slide { transform: scale(1.12); transition: transform 1.2s ease, opacity .9s ease; }
+.gallery-frame[data-transition="zoom"] .gallery-slide.active { transform: none; }
 .gallery-scrim {
   position: absolute;
   left: 0; right: 0; bottom: 0;

@@ -200,11 +200,11 @@ app.post('/api/sensors/motion', (req, res) => {
 
 // Full briefing status including PIR state and cooldown
 app.get('/api/briefing/status-full', (req, res) => {
-  const { getBriefingStatus, getNextBriefingTime } = require('./scheduler')
+  const { getBriefingStatus, getNextBriefingTime, briefingCron } = require('./scheduler')
   res.json({
     ...getBriefingStatus(),
     nextScheduled: getNextBriefingTime(),
-    scheduledCron: process.env.BRIEFING_CRON || '0 7 * * *'
+    scheduledCron: briefingCron()
   })
 })
 
@@ -269,7 +269,7 @@ app.get('/api/setup/qr-data', (req, res) => {
 // Volume control endpoint (companion app slider)
 app.post('/api/voice/volume', (req, res) => {
   const { exec } = require('child_process')
-  const vol = Math.min(100, Math.max(0, parseInt(req.body.volume) || 80))
+  const vol = require('./utils/percent').percent(req.body && req.body.volume, 80)
   const cmd = process.platform === 'darwin'
     ? `osascript -e "set volume output volume ${vol}"`
     : `amixer sset Master ${vol}%`

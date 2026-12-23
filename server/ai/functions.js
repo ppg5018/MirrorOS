@@ -1,5 +1,6 @@
 const fetch = require('node-fetch')
 const reminders = require('../reminders')
+const { percent } = require('../utils/percent')
 
 const BASE = `http://localhost:${process.env.PORT || 3000}`
 
@@ -7,7 +8,7 @@ const BASE = `http://localhost:${process.env.PORT || 3000}`
 // Canonical panel names the dashboard understands (see public/js/socket.js).
 const WIDGET_NAMES = [
   'clock', 'weather', 'calendar', 'tasks', 'notifications',
-  'music', 'quote', 'news', 'wallpaper', 'ai-bar', 'habits', 'alarm'
+  'music', 'quote', 'news', 'wallpaper', 'ai-bar'
 ]
 // "all" targets content panels only (keep the clock and the AI bar visible).
 const ALL_WIDGETS = ['weather', 'calendar', 'tasks', 'notifications', 'music', 'quote', 'news', 'wallpaper']
@@ -23,8 +24,7 @@ const WIDGET_ALIASES = {
   photos: 'wallpaper', photo: 'wallpaper', slideshow: 'wallpaper', 'ambient art': 'wallpaper',
   art: 'wallpaper', picture: 'wallpaper', pictures: 'wallpaper',
   time: 'clock',
-  'ai': 'ai-bar', 'ai bar': 'ai-bar', assistant: 'ai-bar',
-  alarms: 'alarm', 'alarm clock': 'alarm', habit: 'habits', streaks: 'habits'
+  'ai': 'ai-bar', 'ai bar': 'ai-bar', assistant: 'ai-bar'
 }
 function normalizeWidget(name) {
   const n = String(name || '').trim().toLowerCase()
@@ -95,7 +95,8 @@ const functions = {
     const {
       getMessages,
       getMessagesFromContact,
-      getConnectionStatus
+      getConnectionStatus,
+      markAsRead
     } = require('../whatsapp/client')
 
     if (!getConnectionStatus()) {
@@ -108,6 +109,7 @@ const functions = {
     if (input.contact) {
       const data = getMessagesFromContact(input.contact)
       if (!data) return { error: `No messages found from ${input.contact}` }
+      markAsRead(data.id)             // read out loud = read
       return data
     }
 
@@ -194,6 +196,9 @@ const functions = {
       if (res.status === 404) return { success: false, message: `I couldn't find a habit called "${input.name}".` }
       if (!res.ok) throw new Error(`PATCH /api/habits/check returned ${res.status}`)
       const d = await res.json()
+      if (!d.doneToday) {
+        return { success: true, message: `Counted — "${d.name}" is at ${d.todayCount} of ${d.target} for today.` }
+      }
       const streakMsg = d.streak > 1 ? ` That's a ${d.streak}-day streak!` : ''
       return { success: true, message: `Nice — marked "${d.name}" done for today.${streakMsg}` }
     }
@@ -227,8 +232,8 @@ const functions = {
 
   set_backlight: async (input, _io) => {
     return post('/api/backlight', {
-      mode: input.mode,
-      brightness: input.brightness || 80
+      mode: input.mode,                 // missing = keep the current colour
+      brightness: percent(input.brightness, input.mode ? 80 : undefined)
     })
   },
 
@@ -243,7 +248,7 @@ const functions = {
     }
 
     if (action === 'volume') {
-      const v = Math.min(100, Math.max(0, parseInt(volume) || 50))
+      const v = percent(volume, 50)
       lastVolume = v
       await post('/api/spotify/control', { action: 'volume', value: v })
       return { success: true, message: 'Volume set to ' + v + '%.' }
@@ -414,6 +419,10 @@ const functions = {
   },
 
   control_slideshow: async (input, io) => {
+    if (['next', 'prev', 'pause', 'resume'].includes(input.action)) {
+      const { count } = await get('/api/photos')
+      if (!count) return { success: false, message: 'There are no photos on the mirror yet. Add some from the phone app.' }
+    }
     if (io) io.emit('slideshow-control', { action: input.action })
     const msgs = {
       next:   'Next photo.',
@@ -446,7 +455,7 @@ const functions = {
         weightKg: input.weightKg
       })
     }
-    // pause, resume, skip, stop
+    // pause, resume, skip (one set), next_exercise, stop
     return post('/api/fitness/action', { action: input.action })
   },
 
@@ -477,11 +486,6 @@ const functions = {
 
   control_display: async (input, io) => {
     const action = input.action
-
-    if (action === 'clear_wallpaper') {
-      if (io) io.emit('wallpaper-control', { action: 'clear' })
-      return { success: true, message: 'Cleared the ambient art.' }
-    }
 
     // Brightness — the dashboard keeps the actual level and applies a dim overlay.
     if (action === 'set_brightness') {

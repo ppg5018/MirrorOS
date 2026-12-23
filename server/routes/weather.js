@@ -2,6 +2,7 @@ const express = require('express')
 const router = express.Router()
 const fetch = require('node-fetch')
 const { safeError } = require('../utils/safe-error')
+const { city: ownerCity } = require('../user-config')
 
 // Never invent weather. When the service can't be reached we serve the last real
 // reading (marked stale) for a few hours, and after that say it is unavailable.
@@ -19,7 +20,7 @@ function hourLabel(h) {
   return h12 + period
 }
 
-let cache = { data: null, ts: 0 }
+let cache = { data: null, ts: 0, city: null }
 const CACHE_TTL = 30 * 60 * 1000 // 30 minutes — Pi-friendly, weather barely changes
 
 const CONDITION_ICONS = {
@@ -43,7 +44,10 @@ const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 
 router.get('/', async (req, res) => {
   const apiKey = process.env.OPENWEATHER_API_KEY
-  const city = process.env.OPENWEATHER_CITY || 'Pune'
+  const city = ownerCity()
+
+  // Moved to another city: the old reading is no use, not even as a stale one.
+  if (cache.city !== city) cache = { data: null, ts: 0, city }
 
   // Return cached data if fresh
   if (cache.data && Date.now() - cache.ts < CACHE_TTL) {
@@ -150,7 +154,7 @@ router.get('/', async (req, res) => {
       forecast: forecast.slice(0, 4)
     }
 
-    cache = { data, ts: Date.now() }
+    cache = { data, ts: Date.now(), city }
     console.log(`[weather] fetched live data for ${city}: ${data.temp}°C, ${data.condition}`)
     res.json(data)
   } catch (err) {

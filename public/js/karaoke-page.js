@@ -38,58 +38,68 @@ window.addEventListener('load', async () => {
   connectSocket()
 })
 
-// ── Load current song + lyrics ────────────────────────────────
+// ── Load a song + its lyrics ──────────────────────────────────
+// `loaded` is the song on screen. syncLyrics() compares it with what Spotify is
+// playing, so skips, song ends and changes made elsewhere are all followed.
+let loaded     = null       // { key }
+let graceUntil = 0          // Spotify may report the previous song just after a play command
+let loadSeq    = 0          // ignore lyrics that arrive after another song took over
+
+function trackKey(t) {
+  return [t.name, t.artist].join('|').toLowerCase()
+}
+
 async function loadCurrentSong() {
+  // URL params are set by modes/karaoke.js when navigating here for a specific song
+  const q = new URLSearchParams(window.location.search)
+  if (q.get('name')) {
+    graceUntil = Date.now() + 8000
+    await loadTrack({
+      name:        q.get('name'),
+      artist:      q.get('artist') || '',
+      album:       q.get('album')  || '',
+      duration_ms: parseInt(q.get('duration_ms'), 10) || 0
+    })
+  }
+  startSync()               // finds the playing song itself when none was given
+}
+
+async function loadTrack(track) {
+  const seq = ++loadSeq
+  loaded        = { key: trackKey(track) }
+  lyrics        = []
+  beats         = []
+  isSynced      = false
+  activeIndex   = -1
+  activeWordIdx = -1
+  activeBeatIdx = -1
+  syncOffset    = 0
+  beatPulse     = 0
+  duration      = track.duration_ms || 0
+
+  const oldList = document.getElementById('unsynced-list')
+  if (oldList) oldList.remove()
+  clearStructuredLines()
+  showMessage('…')
+
+  setText('song-title',  track.name)
+  setText('song-artist', track.artist)
+  setText('time-total',  formatTime(duration))
+  setAlbumArt(track.album_art || null)
+  if (track.id) loadBeatAnalysis(track.id, seq).catch(() => {})
+  startBacklight()
+
   try {
-    // URL params are set by modes/karaoke.js when navigating here for a specific song
-    const urlParams = new URLSearchParams(window.location.search)
-    const urlTrack  = urlParams.get('name')
-
-    let id, name, artist, album, album_art, duration_ms
-
-    if (urlTrack) {
-      // Trust URL params — they come from the AI play command and are up-to-date
-      name        = urlTrack
-      artist      = urlParams.get('artist') || ''
-      album       = urlParams.get('album')  || ''
-      duration_ms = parseInt(urlParams.get('duration_ms')) || 0
-      // Still fetch position for id + album_art (non-blocking, best effort)
-      fetch('/api/spotify/position').then(r => r.json()).then(pos => {
-        if (pos?.track?.id) loadBeatAnalysis(pos.track.id).catch(() => {})
-        if (pos?.track?.album_art) setAlbumArt(pos.track.album_art)
-      }).catch(() => {})
-    } else {
-      // Default: fetch from Spotify position (manual karaoke open)
-      const spotify = await fetch('/api/spotify/position').then(r => r.json())
-      if (!spotify || !spotify.track) { showMessage('Nothing playing on Spotify'); return }
-      ;({ id, name, artist, album, album_art, duration_ms } = spotify.track)
-      if (id) loadBeatAnalysis(id).catch(() => {})
-      setAlbumArt(album_art)
-    }
-
-    duration = duration_ms || 0
-
-    document.getElementById('song-title').textContent  = name
-    document.getElementById('song-artist').textContent = artist
-    if (duration) document.getElementById('time-total').textContent = formatTime(duration)
-
-    // ── Lyrics ────────────────────────────────────────────────
-    const params = new URLSearchParams({ artist, track: name, album: album || '' })
-    const lyricsData = await fetch('/api/karaoke/lyrics?' + params).then(r => r.json())
-
-    if (lyricsData.error || !lyricsData.lines?.length) {
-      showMessage('No lyrics found for this track')
-      return
-    }
-
-    lyrics   = lyricsData.lines
-    isSynced = lyricsData.synced
-
-    if (isSynced) startSync()
-    else renderUnsynced()
-
+    const params = new URLSearchParams({ artist: track.artist, track: track.name, album: track.album || '' })
+    const data = await fetch('/api/karaoke/lyrics?' + params).then(r => r.json())
+    if (seq !== loadSeq) return
+    if (data.error || !data.lines?.length) return showMessage('No lyrics found for this track')
+    lyrics   = data.lines
+    isSynced = data.synced
+    if (!isSynced) renderUnsynced()
   } catch (err) {
-    console.error('[karaoke-page] loadCurrentSong:', err.message)
+    if (seq !== loadSeq) return
+    console.error('[karaoke-page] lyrics:', err.message)
     showMessage('Could not load lyrics')
   }
 }
@@ -108,8 +118,9 @@ function setAlbumArt(url) {
 }
 
 // ── Fetch beat analysis ───────────────────────────────────────
-async function loadBeatAnalysis(trackId) {
+async function loadBeatAnalysis(trackId, seq) {
   const data = await fetch('/api/spotify/analysis?track_id=' + trackId).then(r => r.json())
+  if (seq !== loadSeq) return
   if (data.beats?.length) {
     beats = data.beats
     console.log('[karaoke-page] loaded', beats.length, 'beats, tempo', data.tempo)
@@ -167,6 +178,30 @@ function renderUnsynced() {
 async function syncLyrics() {
   try {
     const data = await fetch('/api/spotify/position').then(r => r.json())
+
+    // ── Another song started ──────────────────────────────────
+    if (data.track) {
+      const isLoaded = loaded && loaded.key === trackKey(data.track)
+      if (isLoaded) {
+        graceUntil = 0
+        // A song opened by name has no artwork or beats yet
+        if (!loaded.id && data.track.id) {
+          loaded.id = data.track.id
+          if (data.track.album_art) setAlbumArt(data.track.album_art)
+          loadBeatAnalysis(data.track.id, loadSeq).catch(() => {})
+        }
+      } else if (Date.now() >= graceUntil) {
+        loadTrack(data.track)
+        loaded.id = data.track.id || null
+        return
+      } else {
+        return                    // still reporting the song before ours
+      }
+    } else if (!loaded) {
+      if (!data.error) showMessage('Nothing playing on Spotify')
+      return
+    }
+
     const rawPos  = data.position_ms || 0
     const pos     = rawPos + syncOffset
 
@@ -180,6 +215,8 @@ async function syncLyrics() {
     document.getElementById('progress-fill').style.width = pct + '%'
     document.getElementById('time-current').textContent  = formatTime(rawPos)
 
+    if (!isSynced) return
+
     // ── Line-level sync ───────────────────────────────────────
     const idx = lyrics.findIndex((line, i) => {
       const next = lyrics[i + 1]
@@ -190,7 +227,6 @@ async function syncLyrics() {
       activeIndex   = idx
       activeWordIdx = -1
       renderLyrics(idx)
-      triggerBacklight(idx)
       spawnParticleBurst()
       // Tell remote companion
       if (typeof _socket !== 'undefined') {
@@ -378,12 +414,13 @@ function spawnParticleBurst() {
   }
 }
 
-// ── Backlight cycling ─────────────────────────────────────────
-const COLORS = ['#4af0c4', '#4a9cf0', '#c44af0', '#f0a84a', '#f04a9c', '#4af060']
-function triggerBacklight(idx) {
+// ── Backlight ─────────────────────────────────────────────────
+// Once per song. One light change per lyric line would start a Python process
+// every few seconds on the Pi.
+function startBacklight() {
   fetch('/api/backlight', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode: 'solid', color: COLORS[idx % COLORS.length], brightness: 55 })
+    body: JSON.stringify({ mode: 'music_sync', brightness: 55 })
   }).catch(() => {})
 }
 
@@ -393,9 +430,17 @@ function formatTime(ms) {
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 }
 
+// Polls every 500 ms, one request at a time.
+let polling = false
 function startSync() {
-  syncLyrics()
-  syncInterval = setInterval(syncLyrics, 500)
+  clearInterval(syncInterval)
+  const poll = async () => {
+    if (polling) return
+    polling = true
+    try { await syncLyrics() } finally { polling = false }
+  }
+  poll()
+  syncInterval = setInterval(poll, 500)
 }
 
 // ── Socket ────────────────────────────────────────────────────
@@ -414,44 +459,11 @@ function connectSocket() {
     }
   })
 
+  // A new song was asked for by voice while karaoke is open
   _socket.on('mode:karaoke', (data) => {
-    clearInterval(syncInterval)
-    syncInterval  = null
-    lyrics        = []
-    beats         = []
-    activeIndex   = -1
-    activeWordIdx = -1
-    syncOffset    = 0
-    beatPulse     = 0
-
-    const staleList = document.getElementById('unsynced-list')
-    if (staleList) staleList.remove()
-    setText('lyric-past-2', '')
-    setText('lyric-past-1', '')
-    const lt = document.getElementById('lyric-text'); if (lt) { lt.innerHTML = ''; lt.textContent = '...' }
-    setText('lyric-next-1', '')
-    setText('lyric-next-2', '')
-    const pf = document.getElementById('progress-fill')
-    if (pf) pf.style.width = '0%'
-
-    if (data?.track) {
-      const { id, name, artist, album, album_art, duration_ms } = data.track
-      duration = duration_ms || 0
-      document.getElementById('song-title').textContent  = name
-      document.getElementById('song-artist').textContent = artist
-      if (duration) document.getElementById('time-total').textContent = formatTime(duration)
-      setAlbumArt(album_art || null)
-      if (id) loadBeatAnalysis(id).catch(() => {})
-
-      const params = new URLSearchParams({ artist, track: name, album: album || '' })
-      setTimeout(async () => {
-        const ld = await fetch('/api/karaoke/lyrics?' + params).then(r => r.json()).catch(() => ({}))
-        if (ld.lines?.length) { lyrics = ld.lines; isSynced = ld.synced; if (isSynced) startSync(); else renderUnsynced() }
-        else showMessage('No lyrics found')
-      }, 400)
-    } else {
-      setTimeout(loadCurrentSong, 1500)
-    }
+    if (!data?.track) return      // the poll already follows what is playing
+    graceUntil = Date.now() + 8000
+    loadTrack(data.track)
   })
 
   // Remote control commands
@@ -462,8 +474,7 @@ function connectSocket() {
       case 'skip':
         fetch('/api/spotify/control', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'next' }) })
-          .then(() => setTimeout(loadCurrentSong, 800))
-          .catch(() => {})
+          .catch(() => {})        // the poll picks up the new song
         break
     }
   })

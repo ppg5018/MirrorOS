@@ -244,6 +244,7 @@ function getMessagesFromContact(contactName) {
     (digits.length >= 6 ? chats.find(c => c.jid.split('@')[0].endsWith(digits)) : null)
   if (!entry) return null
   return {
+    id: entry.jid,
     name: entry.name,
     messages: entry.messages.slice(-5),
     unread: entry.unread

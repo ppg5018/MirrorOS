@@ -586,7 +586,7 @@ document.getElementById('btn-next-set').addEventListener('click', function () {
 document.getElementById('btn-next-exercise').addEventListener('click', function () {
   fetch('/api/fitness/action', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'skip' })
+    body: JSON.stringify({ action: 'next_exercise' })
   })
 })
 

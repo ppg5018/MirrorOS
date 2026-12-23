@@ -160,19 +160,28 @@ updateClock()
 setInterval(updateClock, 5000) // Pi: 5s is fine — we only display HH:MM
 
 // ── Greeting (time-of-day + owner name) ─────
-// fetchGmail() supplies the real Google account name; until then we keep
-// whatever name is already in the markup and just fix the time-of-day prefix.
+// The name comes from the setup wizard; the email account's name is only used
+// when setup has none.
 let _ownerName = null
+let _nameFromSetup = false
 function updateGreeting() {
-  const el = document.querySelector('.ai-card-greeting')
-  if (!el) return
   const hour = new Date().getHours()
-  const tod = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-  if (!_ownerName) {
-    const m = (el.textContent || '').match(/,\s*(.+)$/)
-    if (m) _ownerName = m[1].trim()
-  }
-  el.textContent = _ownerName ? `${tod}, ${_ownerName}` : tod
+  const tod  = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const el   = document.querySelector('.ai-card-greeting')
+  if (el) el.textContent = _ownerName ? `${tod}, ${_ownerName}` : tod
+}
+function setSetupName(name) {
+  if (!name) return
+  _ownerName = name
+  _nameFromSetup = true
+  updateGreeting()
+}
+fetch('/api/setup/profile')
+  .then(r => r.json())
+  .then(p => setSetupName(p.name))
+  .catch(() => {})
+if (typeof socket !== 'undefined') {
+  socket.on('profile-updated', ({ name }) => { setSetupName(name); fetchWeather() })
 }
 updateGreeting()
 setInterval(updateGreeting, 60 * 1000)
@@ -421,15 +430,11 @@ function highlightWidget(widgetName) {
 
   if (!widgetName || widgetName === 'ai-bar') return
 
-  if (widgetName === 'all') {
-    ['weather', 'calendar', 'tasks', 'notifications'].forEach(w => {
-      const el = document.getElementById('widget-' + w)
-      if (el) el.classList.add('widget-highlight')
-    })
-  } else {
-    const el = document.getElementById('widget-' + widgetName)
+  const names = widgetName === 'all' ? ['weather', 'calendar', 'tasks', 'notifications'] : [widgetName]
+  names.forEach(name => {
+    const el = resolveWidgetEl(name)
     if (el) el.classList.add('widget-highlight')
-  }
+  })
 
   setTimeout(() => {
     document.querySelectorAll('.widget-highlight')
@@ -716,20 +721,9 @@ async function fetchGmail() {
     const res  = await fetch('/api/gmail')
     const data = await res.json()
 
-    // Update ALL greeting elements with real Google account name
-    if (data.name) {
+    if (data.name && !_nameFromSetup) {
       _ownerName = data.name
-      const hour = new Date().getHours()
-      const tod  = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-      const text = `${tod}, ${data.name}`
-
-      const todGreeting   = document.getElementById('tod-greeting')
-      const clockGreeting = document.getElementById('clock-greeting')
-      const aiGreeting    = document.querySelector('.ai-card-greeting')
-
-      if (todGreeting)   todGreeting.textContent   = text
-      if (clockGreeting) clockGreeting.textContent = text
-      if (aiGreeting)    aiGreeting.textContent    = text
+      updateGreeting()
     }
 
     // Warn ONLY when email is actually set up but currently failing — never
@@ -777,13 +771,17 @@ if (typeof socket !== 'undefined') {
   socket.on('photos-updated', () => slideshow.refresh())
   socket.on('slideshow-settings', (s) => slideshow.applySettings(s))
   socket.on('slideshow-control', (data) => {
-    if (!window.slideshowInstance) return
-    const ss = window.slideshowInstance
     switch (data.action) {
-      case 'next':   ss.next();   break
-      case 'prev':   ss.prev();   break
-      case 'pause':  ss.pause();  break
-      case 'resume': ss.resume(); break
+      case 'next':   slideshow.next();   break
+      case 'prev':   slideshow.prev();   break
+      case 'pause':  slideshow.pause();  break
+      case 'resume': slideshow.resume(); break
+      case 'show':
+      case 'hide': {
+        const panel = resolveWidgetEl('wallpaper')
+        if (panel) panel.style.display = data.action === 'show' ? '' : 'none'
+        break
+      }
     }
   })
 }
@@ -792,36 +790,10 @@ if (typeof socket !== 'undefined') {
 const musicWidget = new MusicWidget()
 musicWidget.init()
 
-// Socket events for music (Spotify playback)
+// 'music-update' and 'spotify-play' are handled in socket.js: they only refresh
+// this widget. The server has already started the song — playing it again here
+// would restart it.
 if (typeof socket !== 'undefined') {
-  socket.on('music-update', () => {
-    if (musicWidget && typeof musicWidget._fetchAndUpdate === 'function') {
-      musicWidget._fetchAndUpdate()
-    }
-  })
-
-  socket.on('spotify-play', async (data) => {
-    const play = () => {
-      if (window.spotifyPlayUri && typeof window.spotifyPlayUri === 'function') {
-        window.spotifyPlayUri(data.uri)
-      }
-    }
-    if (window.isSpotifyReady && window.isSpotifyReady()) {
-      play()
-    } else {
-      let attempts = 0
-      const poll = setInterval(() => {
-        attempts++
-        if (window.isSpotifyReady && window.isSpotifyReady()) {
-          clearInterval(poll)
-          play()
-        } else if (attempts > 20) {
-          clearInterval(poll)
-        }
-      }, 500)
-    }
-  })
-
   socket.on('spotify-control', (data) => {
     if (window.spotifyControl && typeof window.spotifyControl === 'function') {
       window.spotifyControl(data.action, data.value)
@@ -874,68 +846,6 @@ function fetchNews() {
     .catch(() => { })
 }
 
-// ── Photo Gallery (Mira carousel) ──────────
-let _galleryPhotos = []
-let _galleryIdx = 0
-let _galleryTimer = null
-
-function renderGallery() {
-  const frame = document.getElementById('gallery-frame')
-  const dots  = document.getElementById('gallery-dots')
-  if (!frame) return
-
-  // Rebuild only slides (keep the scrim)
-  frame.querySelectorAll('.gallery-slide, .gallery-empty').forEach(el => el.remove())
-
-  if (_galleryPhotos.length === 0) {
-    const empty = document.createElement('div')
-    empty.className = 'gallery-empty'
-    empty.innerHTML = '<span class="msr">add_photo_alternate</span><span>Add photos from the companion app</span>'
-    frame.insertBefore(empty, frame.firstChild)
-    if (dots) dots.innerHTML = ''
-    return
-  }
-
-  _galleryPhotos.forEach((p, i) => {
-    const slide = document.createElement('div')
-    slide.className = 'gallery-slide' + (i === _galleryIdx ? ' active' : '')
-    slide.style.backgroundImage = `url("${p.url}")`
-    frame.insertBefore(slide, frame.firstChild)
-  })
-
-  if (dots) {
-    dots.innerHTML = ''
-    _galleryPhotos.forEach((_, i) => {
-      const d = document.createElement('span')
-      d.className = 'gallery-dot' + (i === _galleryIdx ? ' active' : '')
-      d.addEventListener('click', () => { _galleryIdx = i; renderGallery(); _scheduleGallery() })
-      dots.appendChild(d)
-    })
-  }
-}
-
-function _scheduleGallery() {
-  if (_galleryTimer) clearInterval(_galleryTimer)
-  if (_galleryPhotos.length > 1) {
-    _galleryTimer = setInterval(() => {
-      _galleryIdx = (_galleryIdx + 1) % _galleryPhotos.length
-      renderGallery()
-    }, 6000)
-  }
-}
-
-function fetchGallery() {
-  fetch('/api/photos')
-    .then(r => r.json())
-    .then(data => {
-      _galleryPhotos = (data && data.photos) || []
-      _galleryIdx = 0
-      renderGallery()
-      _scheduleGallery()
-    })
-    .catch(() => {})
-}
-
 // ── Ask Mira orb ───────────────────────────
 function initOrb() {
   const wrap  = document.getElementById('widget-ai-bar')
@@ -983,7 +893,8 @@ function updateQuoteDOM(data) {
   textEl.classList.add('updating')
   setTimeout(() => {
     textEl.textContent   = data.text   || ''
-    authorEl.textContent = data.author || ''
+    // The server credits quotes it wrote itself to "MirrorOS".
+    authorEl.textContent = !data.author || data.author === 'MirrorOS' ? 'Mira' : data.author
     textEl.classList.remove('updating')
   }, 400)
 }
@@ -998,8 +909,7 @@ async function fetchQuote() {
   try {
     const res  = await fetch('/api/quote')
     const data = await res.json()
-    // If server returns 'MirrorOS' as author or no real author, use a real quote
-    if (!data.author || data.author === 'MirrorOS') {
+    if (!data.text) {
       const q = FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)]
       updateQuoteDOM(q)
     } else {
@@ -1057,11 +967,6 @@ if (typeof socket !== 'undefined') {
     if (typeof highlightWidget === 'function') highlightWidget(widget)
   })
 
-  // Clear ambient-art wallpaper (voice: "clear the wallpaper")
-  socket.on('wallpaper-control', ({ action }) => {
-    if (action === 'clear' && typeof clearWallpaper === 'function') clearWallpaper()
-  })
-
   // Screen brightness (voice: "dim the screen" / "brightness 50")
   socket.on('display-brightness', ({ action, level }) => {
     if (action === 'set' && typeof level === 'number') applyScreenBrightness(level)
@@ -1080,79 +985,8 @@ async function fetchAll() {
     fetchTasks(),
     fetchGmail(),
     fetchWhatsApp(),
-    fetchQuote(),
-    fetchGallery()
+    fetchQuote()
   ])
-}
-
-// ── Wallpaper ──────────────────────────────
-function applyWallpaper(dataUrl) {
-  // Only show image inside the Ambient Art widget frame, not as full-screen background
-  const thumb = document.getElementById('wallpaper-thumb')
-  const text  = document.getElementById('wallpaper-drop-text')
-  const clear = document.getElementById('wallpaper-clear')
-  if (thumb) { thumb.style.backgroundImage = `url(${dataUrl})`; thumb.style.display = 'block' }
-  if (text)  text.textContent = 'Change wallpaper'
-  if (clear) clear.style.display = 'block'
-}
-
-function clearWallpaper() {
-  localStorage.removeItem('mirror-wallpaper')
-  const thumb = document.getElementById('wallpaper-thumb')
-  const text  = document.getElementById('wallpaper-drop-text')
-  const clear = document.getElementById('wallpaper-clear')
-  if (thumb) { thumb.style.backgroundImage = ''; thumb.style.display = 'none' }
-  if (text)  text.textContent = 'Drop image or click'
-  if (clear) clear.style.display = 'none'
-}
-
-function processWallpaperFile(file) {
-  if (!file || !file.type.startsWith('image/')) return
-  const reader = new FileReader()
-  reader.onload = (ev) => {
-    const img = new Image()
-    img.onload = () => {
-      const canvas = document.createElement('canvas')
-      const MAX = 1920
-      const scale = Math.min(1, MAX / Math.max(img.width, img.height))
-      canvas.width  = Math.round(img.width  * scale)
-      canvas.height = Math.round(img.height * scale)
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.82)
-      try { localStorage.setItem('mirror-wallpaper', dataUrl) } catch (e) { /* storage full */ }
-      applyWallpaper(dataUrl)
-    }
-    img.src = ev.target.result
-  }
-  reader.readAsDataURL(file)
-}
-
-function initWallpaper() {
-  const input = document.getElementById('wallpaper-input')
-  const drop  = document.getElementById('wallpaper-drop')
-  const clear = document.getElementById('wallpaper-clear')
-  if (!input || !drop) return
-
-  // Restore saved wallpaper
-  const saved = localStorage.getItem('mirror-wallpaper')
-  if (saved) applyWallpaper(saved)
-
-  // Click to open file picker
-  input.addEventListener('change', (e) => {
-    processWallpaperFile(e.target.files[0])
-    input.value = ''
-  })
-
-  // Drag and drop
-  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag-over') })
-  drop.addEventListener('dragleave', () => drop.classList.remove('drag-over'))
-  drop.addEventListener('drop', (e) => {
-    e.preventDefault()
-    drop.classList.remove('drag-over')
-    processWallpaperFile(e.dataTransfer.files[0])
-  })
-
-  if (clear) clear.addEventListener('click', (e) => { e.preventDefault(); clearWallpaper() })
 }
 
 // ── Fitness mode redirect ────────────────
@@ -1272,7 +1106,7 @@ function showSetupScreen(setupURL, qrURL) {
   document.body.appendChild(overlay)
 
   const script = document.createElement('script')
-  script.src = 'https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js'
+  script.src = '/vendor/qrcode.min.js'
   // The QR link lets the phone in without typing a code, so it is short-lived:
   // redraw it with a fresh one every 5 minutes while this screen is up.
   const drawQR = (url) => {
@@ -1314,9 +1148,5 @@ setInterval(fetchNews, 15 * 60 * 1000)
 
 initOrb()
 
-// Refresh the gallery when photos change (companion app upload)
-if (typeof socket !== 'undefined') {
-  socket.on('photos-updated', () => fetchGallery())
-}
 
 if (window.screensaver) window.screensaver.init()

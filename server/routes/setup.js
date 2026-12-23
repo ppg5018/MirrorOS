@@ -3,6 +3,7 @@ const router  = express.Router()
 const fs      = require('fs')
 const path    = require('path')
 const wakeword = require('../wakeword')
+const { readUser } = require('../user-config')
 const { safeError } = require('../utils/safe-error')
 
 // POST /api/setup/spotify-start
@@ -145,6 +146,12 @@ router.post('/spotify-device', (req, res) => {
   res.json({ success: true, name: String(name).trim() })
 })
 
+// GET /api/setup/profile — the saved owner profile, for the greeting and the wizard
+router.get('/profile', (req, res) => {
+  const { name, city, briefingTime, weightKg } = readUser()
+  res.json({ name: name || null, city: city || null, briefingTime: briefingTime || null, weightKg: weightKg || null })
+})
+
 // GET /api/setup/wakeword — the phrase the mirror listens for, and the ones that
 // have a model and can therefore be offered
 router.get('/wakeword', (req, res) => {
@@ -153,7 +160,7 @@ router.get('/wakeword', (req, res) => {
 
 // POST /api/setup/user-profile
 router.post('/user-profile', (req, res) => {
-  const { name, city, wakeWordId, briefingTime, weightKg } = req.body
+  const { name, city, wakeWordId, briefingTime, weightKg } = req.body || {}
 
   if (!name || !city) {
     return res.status(400).json({ error: 'Name and city are required' })
@@ -175,7 +182,7 @@ router.post('/user-profile', (req, res) => {
     name:         name.trim(),
     city:         city.trim(),
     wakeWord:     phrase.phrase,
-    briefingTime: briefingTime || '07:00',
+    briefingTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(briefingTime) ? briefingTime : '07:00',
     weightKg:     weightKg || 70,
     setupDate:    new Date().toISOString()
   }
@@ -183,10 +190,12 @@ router.post('/user-profile', (req, res) => {
   fs.mkdirSync(path.dirname(configPath), { recursive: true })
   fs.writeFileSync(configPath, JSON.stringify(userConfig, null, 2))
 
-  process.env.OPENWEATHER_CITY = city.trim()
+  // Applies the new briefing time without a restart.
+  require('../scheduler').reschedule()
 
   const io = req.app.get('io')
   if (io) {
+    io.emit('profile-updated', { name: userConfig.name })
     io.emit('wakeword-changed', { phrase: phrase.phrase })
     io.emit('setup:step-complete', {
       step: 'userProfile',
