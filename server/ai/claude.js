@@ -22,6 +22,16 @@ STRICT RULES for every response:
 - If user says "change X to Y" or "replace X with Y" for a task: call complete_task for X, then add_task for Y. Do both in sequence.
 - To finish/remove/delete/complete any task always use complete_task — it crosses it off with a checkmark.
 
+TIME RULES:
+- Every user message ends with a [Now: ...] note giving the current date and time in India. Use it for anything about the time, the date or the day, and never say you don't know the time. It is context, not something the user said: never read the note itself aloud.
+- Say times the way people do ("ten past eight", "8:10 AM"), not in 24-hour format.
+- For "in 20 minutes" or "in an hour", add that to the time in the note and pass the result to set_reminder or alarm_control as HH:MM.
+- set_reminder and one-time alarms only cover the next 24 hours. If the user asks for a later date, say so instead of setting the wrong time.
+
+HONESTY RULES:
+- If a tool result has connected: false or an error, say plainly that it isn't connected or couldn't be reached. Never fill in weather, events, tasks, messages or headlines yourself.
+- If a tool result has stale: true, mention that it may be out of date.
+
 SPOTIFY RULES:
 - The user is logged in to Spotify with their own account.
 - You have access to their personal library: recently played, liked songs, top tracks, and playlists.
@@ -155,7 +165,31 @@ let lastToolContext = null
 
 let lastActivityAt = Date.now()
 
-const RESET_PHRASES = ['clear history', 'forget that', 'start over', 'nevermind', 'never mind', 'reset', 'new conversation']
+// Only when this is the WHOLE request. Matching anywhere in the sentence made
+// "reset the backlight to warm" wipe the chat instead of changing the light.
+const RESET_PHRASES = new Set(['clear history', 'forget that', 'start over', 'nevermind', 'never mind', 'reset', 'new conversation'])
+
+function isResetPhrase(text) {
+  const clean = String(text).toLowerCase()
+    .replace(/[^a-z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:(?:ok|okay|please) )+/, '')
+    .replace(/ please$/, '')
+  return RESET_PHRASES.has(clean)
+}
+
+// The model has no clock. Sent with the user message, not the system prompt,
+// because the system prompt is cached and this changes every minute.
+function nowNote(d = new Date()) {
+  const date = d.toLocaleDateString('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata'
+  })
+  const time = d.toLocaleTimeString('en-GB', {
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata'
+  })
+  return ` [Now: ${date}, ${time} IST]`
+}
 
 function pruneHistory() {
   if (Date.now() - lastActivityAt > CONTEXT_TTL) {
@@ -229,6 +263,7 @@ function buildMessages(userText) {
       ' with ' + JSON.stringify(ctx.toolInput) +
       ', result: ' + ctx.toolResult + ']'
   }
+  enrichedText += nowNote()
   return [
     ...conversationHistory,
     { role: 'user', content: enrichedText }
@@ -418,7 +453,7 @@ const tools = [
   },
   {
     name: 'get_news',
-    description: "Get today's top news headlines",
+    description: "Get today's live news headlines",
     input_schema: { type: 'object', properties: {} }
   },
   {
@@ -582,7 +617,9 @@ const tools = [
   }
 ]
 
-async function processQuery(userText, io) {
+// opts.internal: the text was written by the backend (morning briefing), not by
+// the user, so it must not be checked for reset phrases.
+async function processQuery(userText, io, opts = {}) {
   const apiKey = process.env.CLAUDE_API_KEY
   if (!apiKey) throw new Error('CLAUDE_API_KEY missing from .env')
 
@@ -596,10 +633,8 @@ async function processQuery(userText, io) {
   // 1. Prune stale history
   pruneHistory()
 
-  const lowerText = userText.toLowerCase()
-
   // 2. Reset phrases — clear and return immediately
-  if (RESET_PHRASES.some(p => lowerText.includes(p))) {
+  if (!opts.internal && isResetPhrase(userText)) {
     clearHistory()
     const reply = 'Got it — starting fresh!'
     if (io) io.emit('ai-response', { text: reply, highlightWidget: null, historyDepth: 0 })
@@ -717,4 +752,4 @@ async function processQuery(userText, io) {
   return { reply: finalReply, toolUsed: toolUsedName, historyDepth }
 }
 
-module.exports = { processQuery, clearHistory, getHistory }
+module.exports = { processQuery, clearHistory, getHistory, isResetPhrase, nowNote }

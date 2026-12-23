@@ -410,15 +410,7 @@ const functions = {
   },
 
   get_news: async (_input) => {
-    // Mock headlines — real NewsAPI integration coming later
-    return {
-      headlines: [
-        'Sensex rises 200 points in early trade',
-        'India weather: Monsoon expected early this year',
-        'IPL 2026: Mumbai Indians win by 6 wickets',
-        'RBI holds repo rate steady at 6.5%'
-      ]
-    }
+    return get('/api/news')
   },
 
   control_slideshow: async (input, io) => {
@@ -575,25 +567,31 @@ const functions = {
     const pendingTasks = (tasksRes.tasks || []).filter(t => !t.done)
     const urgentTasks  = pendingTasks.filter(t => t.priority === 'high')
 
+    // Pass connected:false through so Claude says a section is unavailable
+    // instead of describing an empty day.
     return {
-      weather: {
-        temp:      weather.temp,
-        condition: weather.condition,
-        city:      weather.city || 'Pune'
-      },
-      calendar: {
-        eventCount: (calendar.events || []).length,
-        firstEvent: (calendar.events || [])[0] || null,
-        events:     calendar.events || []
-      },
-      whatsapp: {
-        unread:   whatsapp.unread || 0,
-        contacts: (whatsapp.contacts || []).map(c => c.name)
-      },
-      tasks: {
-        pending: pendingTasks.length,
-        urgent:  urgentTasks.map(t => t.text)
-      }
+      weather: weather.connected === false
+        ? { connected: false }
+        : { temp: weather.temp, condition: weather.condition, city: weather.city, stale: !!weather.stale },
+      calendar: calendar.connected === false
+        ? { connected: false }
+        : {
+            eventCount: (calendar.events || []).length,
+            firstEvent: (calendar.events || [])[0] || null,
+            events:     calendar.events || []
+          },
+      whatsapp: whatsapp.connected === false
+        ? { connected: false }
+        : {
+            unread:   whatsapp.unread || 0,
+            contacts: (whatsapp.contacts || []).map(c => c.name)
+          },
+      tasks: tasksRes.connected === false
+        ? { connected: false }
+        : {
+            pending: pendingTasks.length,
+            urgent:  urgentTasks.map(t => t.text)
+          }
     }
   }
 }

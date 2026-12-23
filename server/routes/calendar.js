@@ -2,15 +2,12 @@ const express = require('express')
 const router  = express.Router()
 
 const icalCalendar = require('../helpers/ical-calendar')
+const { safeError } = require('../utils/safe-error')
 
-const MOCK = {
-  events: [
-    { time: '10:00', title: 'Team Standup',           current: true  },
-    { time: '15:00', title: 'Client Presentation',    current: false },
-    { time: '19:30', title: 'Dinner · Koregaon Park', current: false }
-  ],
-  mock: true
-}
+// Never invent events. connected:false tells the dashboard and Claude that an
+// empty list means "we don't know", not "nothing today".
+const NOT_CONNECTED = { events: [], connected: false, reason: 'not_connected' }
+const FAILED        = { events: [], connected: false, reason: 'error' }
 
 const CACHE_MS = 2 * 60 * 1000  // 2 minutes — new events show up quickly
 let cache = null, cacheAt = 0
@@ -45,11 +42,11 @@ async function fromCalendarApi() {
     const d     = new Date(start)
     const h     = String(d.getHours()).padStart(2, '0')
     const m     = String(d.getMinutes()).padStart(2, '0')
-    const current = Math.abs(d.getTime() - nowMs) < 30 * 60 * 1000
-    return { time: `${h}:${m}`, title: item.summary || 'Untitled', current, location: item.location || null }
+    const current = !!item.start.dateTime && Math.abs(d.getTime() - nowMs) < 30 * 60 * 1000
+    return { time: item.start.dateTime ? `${h}:${m}` : 'All day', title: item.summary || 'Untitled', current, location: item.location || null }
   })
 
-  return { events, source: 'calendar_api' }
+  return { events, source: 'calendar_api', connected: true }
 }
 
 router.get('/', async (req, res) => {
@@ -60,12 +57,12 @@ router.get('/', async (req, res) => {
   // 1) iCal secret feed is the primary, product path
   if (icalCalendar.isConfigured()) {
     try {
-      cache   = { ...(await icalCalendar.getTodayEvents()), source: 'ical' }
+      cache   = { ...(await icalCalendar.getTodayEvents()), source: 'ical', connected: true }
       cacheAt = Date.now()
       return res.json(cache)
     } catch (err) {
-      console.error('[calendar] iCal error:', err.message)
-      return res.json({ ...MOCK, error: err.message })
+      console.error('[calendar] iCal error:', safeError(err))
+      return res.json(FAILED)
     }
   }
 
@@ -76,10 +73,10 @@ router.get('/', async (req, res) => {
       cache = data; cacheAt = Date.now()
       return res.json(cache)
     }
-    return res.json(MOCK)
+    return res.json(NOT_CONNECTED)
   } catch (err) {
-    console.error('[calendar] API error:', err.message)
-    return res.json({ ...MOCK, error: err.message })
+    console.error('[calendar] API error:', safeError(err))
+    return res.json(FAILED)
   }
 })
 

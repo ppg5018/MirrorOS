@@ -3,59 +3,34 @@
    ============================================ */
 
 // ── Viewport scaling + rotation ──────────────────────────────────────────────
-// The dashboard is designed on an 810×1440 portrait (9:16) canvas. The monitor
-// is physically turned on its side while the Pi keeps outputting landscape
-// (1920×1080), so the canvas is rotated in software to read upright.
-//
-// Rotation comes from ?rotate=90|-90|0 (remembered in localStorage so the
-// kiosk keeps it across reloads). 90 = content turned clockwise, for a monitor
-// turned counter-clockwise; use -90 if the monitor was turned the other way.
-// 0 = no rotation (screen already rotated at the OS level, or a dev browser).
-//
-// Scale + rotate are one transform on <body>. A transformed body is also the
-// containing block for position:fixed overlays (alarm, screensaver, orb…), so
-// they are rotated and scaled together with the dashboard.
+// The dashboard is designed on an 810×1440 portrait (9:16) canvas; viewport.js
+// scales and rotates it to fit the side-mounted screen.
 const CANVAS_W = 810
 const CANVAS_H = 1440
-const DEFAULT_ROTATION = 90
-const MIRA_ROTATION = (function resolveRotation() {
-  const valid = v => v === 0 || v === 90 || v === -90
-  let fromUrl = null
-  try { fromUrl = new URLSearchParams(location.search).get('rotate') } catch (_) {}
-  if (fromUrl !== null && valid(Number(fromUrl))) {
-    try { localStorage.setItem('mira_rotate', String(Number(fromUrl))) } catch (_) {}
-    return Number(fromUrl)
-  }
-  let saved = null
-  try { saved = localStorage.getItem('mira_rotate') } catch (_) {}
-  if (saved !== null && valid(Number(saved))) return Number(saved)
-  return DEFAULT_ROTATION
-})()
-window.MIRA_ROTATION = MIRA_ROTATION
-
 function applyScale() {
-  const body = document.body
-  if (!body) return
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-  const rotated = MIRA_ROTATION !== 0
-  // On-screen footprint of the canvas once rotated
-  const boxW = rotated ? CANVAS_H : CANVAS_W
-  const boxH = rotated ? CANVAS_W : CANVAS_H
-  const scale = Math.min(vw / boxW, vh / boxH)
-  const offX = (vw - boxW * scale) / 2
-  const offY = (vh - boxH * scale) / 2
-
-  // transform-origin is top-left; the translate puts the rotated canvas's
-  // bounding box at (offX, offY).
-  let t = `translate(${offX}px, ${offY}px) `
-  if (MIRA_ROTATION === 90)  t += `translateX(${CANVAS_H * scale}px) rotate(90deg) `
-  if (MIRA_ROTATION === -90) t += `translateY(${CANVAS_W * scale}px) rotate(-90deg) `
-  t += `scale(${scale})`
-  body.style.transform = t
+  MiraViewport.fit(CANVAS_W, CANVAS_H, MiraViewport.rotation)
 }
 applyScale()
 window.addEventListener('resize', applyScale)
+
+// ── Wake phrase ──────────────────────────────────────────────
+// The phrase the voice loop really listens for, not a fixed product name.
+let _wakePhrase = 'Hey Jarvis'
+function wakeHint() { return `Say “${_wakePhrase}” to begin.` }
+function setWakePhrase(phrase) {
+  if (!phrase) return
+  const old = wakeHint()
+  _wakePhrase = phrase
+  const hint = document.querySelector('.ai-card-hint')
+  if (hint && hint.textContent.trim() === old) hint.textContent = wakeHint()
+}
+fetch('/api/setup/wakeword')
+  .then(r => r.json())
+  .then(d => setWakePhrase(d.active && d.active.phrase))
+  .catch(() => {})
+if (typeof socket !== 'undefined') {
+  socket.on('wakeword-changed', ({ phrase }) => setWakePhrase(phrase))
+}
 
 // Flag: true while a direct text query is in flight (prevents socket double-animation)
 let _queryInFlight = false
@@ -150,7 +125,7 @@ function typewriter(el, text, speed = 28) {
         el._twEndTimer = null
         if (cursor.parentNode === el) cursor.remove()
         setState('idle')
-        el.textContent = 'Say \u201cHey Mirror\u201d to begin.'
+        el.textContent = wakeHint()
       }, 7000)
     }
   }, speed)
@@ -227,12 +202,33 @@ async function fetchWeather() {
     const condEl = document.querySelector('.weather-condition')
     const iconEl = document.querySelector('.weather-icon')
 
+    // No reading: say so. Never leave an old or made-up number on screen.
+    if (!res.ok || data.connected === false) {
+      if (tempEl) tempEl.textContent = '--°'
+      if (condEl) condEl.textContent = data.reason === 'not_configured'
+        ? 'Weather is not set up'
+        : 'Weather unavailable right now'
+      if (iconEl) iconEl.textContent = 'cloud_off'
+      ;['wx-high', 'wx-low'].forEach(id => {
+        const el = document.getElementById(id)
+        if (el) el.textContent = '--'
+      })
+      const strip = document.getElementById('weather-forecast')
+      if (strip) strip.innerHTML = ''
+      return
+    }
+
     if (tempEl) tempEl.textContent = data.temp + '°'
     if (condEl) {
       // Match the design: "Clear · feels 16°"
       condEl.textContent = (data.feelsLike != null)
         ? data.condition + ' · feels ' + data.feelsLike + '°'
         : data.city + ' · ' + data.condition
+      if (data.stale) {
+        const at = new Date(data.updatedAt)
+        condEl.textContent += ' · from ' +
+          at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+      }
     }
     if (iconEl) iconEl.textContent = weatherSymbol(data.weatherMain || data.condition)
 
@@ -277,7 +273,9 @@ async function fetchCalendar(fresh) {
       const empty = document.createElement('div')
       empty.className = 'no-events'
       empty.style.cssText = 'color:var(--dimmer); font-size:12px; margin-top:12px;'
-      empty.textContent = 'No events today'
+      empty.textContent = data.connected !== false ? 'No events today'
+        : data.reason === 'not_connected' ? 'Calendar is not connected'
+        : 'Couldn’t load your calendar'
       container.appendChild(empty)
       return
     }
@@ -285,7 +283,8 @@ async function fetchCalendar(fresh) {
     const now = new Date()
 
     data.events.forEach((event, i) => {
-      const [rawH, rawM] = event.time.split(':')
+      const allDay = event.allDay || !/^\d{1,2}:\d{2}$/.test(event.time)
+      const [rawH, rawM] = allDay ? ['0', '00'] : event.time.split(':')
       const h = parseInt(rawH, 10)
       const ampm = h >= 12 ? 'PM' : 'AM'
       const displayH = h > 12 ? h - 12 : h || 12
@@ -293,7 +292,7 @@ async function fetchCalendar(fresh) {
       // Determine if past: event time < current time (same day assumed)
       const eventMinutes = h * 60 + parseInt(rawM, 10)
       const nowMinutes   = now.getHours() * 60 + now.getMinutes()
-      const isPast = !event.current && (eventMinutes < nowMinutes)
+      const isPast = !allDay && !event.current && (eventMinutes < nowMinutes)
 
       const stateClass = event.current ? ' active' : (isPast ? ' past' : '')
 
@@ -315,7 +314,7 @@ async function fetchCalendar(fresh) {
         </span>
         <div class="sched-body">
           <span class="event-name">${escapeHtml(event.title)}${event.current ? '<span class="event-now-tag">Now</span>' : ''}</span>
-          <span class="event-location">${displayH}:${rawM} ${ampm}${event.location ? ' · ' + escapeHtml(event.location) : ''}</span>
+          <span class="event-location">${allDay ? 'All day' : `${displayH}:${rawM} ${ampm}`}${event.location ? ' · ' + escapeHtml(event.location) : ''}</span>
         </div>
       `
       container.appendChild(row)
@@ -451,7 +450,7 @@ function setState(state) {
   if (state === 'idle') {
     const hint = document.querySelector('.ai-card-hint')
     if (hint && !hint.querySelector('span')) {
-      hint.textContent = 'Say \u201cHey Mirror\u201d to begin.'
+      hint.textContent = wakeHint()
     }
   }
 
@@ -615,7 +614,103 @@ function _updateNotifCount(widget) {
   }
 }
 
-// ── Gmail / Notifications ───────────────────
+// ── Notifications (WhatsApp + email) ────────
+// The two sources are kept apart and drawn together, so refreshing one never
+// removes the other. WhatsApp state lives on the server, so messages survive a
+// page reload (for example after a workout).
+const MAX_NOTIFS = 5
+let _emailItems  = []
+let _emailFailed = false
+let _waItems     = []                 // [{ id, name, preview, count, time }] newest first
+const _dismissedMail = new Set()      // for this page's lifetime
+
+function mailKey(p) { return [p.sender, p.subject, p.date].join('|') }
+
+function _notifEl({ icon, iconStyle, title, text, time, onDismiss }) {
+  const item = document.createElement('div')
+  item.className = 'notif-item'
+  item.innerHTML = `
+    <div class="notif-icon" style="${iconStyle}"><span class="msr">${icon}</span></div>
+    <div class="notif-content">
+      <div class="notif-sender">${escapeHtml(title)}</div>
+      <div class="notif-message">${escapeHtml(text)}</div>
+    </div>
+    ${time ? `<span class="notif-time">${escapeHtml(time)}</span>` : ''}
+    <button class="notif-dismiss" aria-label="Dismiss">×</button>
+  `
+  item.querySelector('.notif-dismiss').addEventListener('click', onDismiss)
+  return item
+}
+
+function renderNotifications() {
+  const widget = document.getElementById('widget-notifications')
+  if (!widget) return
+  widget.querySelectorAll('.notif-item, .notif-auth-warn').forEach(el => el.remove())
+
+  // Messages first, but always leave room for the newest email.
+  const mailRoom = Math.min(_emailItems.length, 1)
+  const wa   = _waItems.slice(0, MAX_NOTIFS - mailRoom)
+  const mail = _emailItems.slice(0, MAX_NOTIFS - wa.length)
+
+  wa.forEach(c => widget.appendChild(_notifEl({
+    icon: 'chat',
+    iconStyle: 'color:#8ec5ff;background:rgba(142,197,255,.15)',
+    title: c.count > 1 ? `${c.name} (${c.count})` : c.name,
+    text:  c.preview,
+    time:  _notifTimeLabel(c.time),
+    onDismiss: () => {
+      _waItems = _waItems.filter(x => x.id !== c.id)
+      renderNotifications()
+      fetch('/api/whatsapp/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: c.id })
+      }).catch(() => {})
+    }
+  })))
+
+  mail.forEach(p => widget.appendChild(_notifEl({
+    icon: 'mail',
+    iconStyle: 'color:#f4b183;background:rgba(244,177,131,.15)',
+    title: p.sender,
+    text:  p.subject,
+    time:  _notifTimeLabel(p.date),
+    onDismiss: () => {
+      _dismissedMail.add(mailKey(p))
+      _emailItems = _emailItems.filter(x => x !== p)
+      renderNotifications()
+    }
+  })))
+
+  if (_emailFailed) {
+    const warn = document.createElement('div')
+    warn.className = 'notif-auth-warn'
+    warn.style.cssText = 'font-size:10px;color:rgba(255,100,100,0.7);padding:4px 0 8px;font-family:var(--font-mono)'
+    warn.textContent = '⚠ Email sync failed — recheck it in setup'
+    widget.appendChild(warn)
+  } else if (!wa.length && !mail.length) {
+    const empty = document.createElement('div')
+    empty.className = 'notif-item notif-empty'
+    empty.style.color = 'var(--dimmer)'
+    empty.textContent = "You're all caught up."
+    widget.appendChild(empty)
+  }
+
+  _updateNotifCount(widget)
+}
+
+async function fetchWhatsApp() {
+  try {
+    const data = await fetch('/api/whatsapp').then(r => r.json())
+    if (!data.connected) return      // reconnecting: keep what is on screen
+    _waItems = data.contacts || []
+    renderNotifications()
+  } catch (err) {
+    console.error('[main] fetchWhatsApp error:', err)
+  }
+}
+
+// ── Gmail ───────────────────────────────────
 async function fetchGmail() {
   try {
     const res  = await fetch('/api/gmail')
@@ -637,53 +732,11 @@ async function fetchGmail() {
       if (aiGreeting)    aiGreeting.textContent    = text
     }
 
-    // Notifications widget
-    const widget = document.getElementById('widget-notifications')
-    if (!widget || !data.previews) return
-
-    widget.querySelectorAll('.notif-item').forEach(el => el.remove())
-    widget.querySelectorAll('.notif-auth-warn').forEach(el => el.remove())
-
     // Warn ONLY when email is actually set up but currently failing — never
     // when it's simply not configured (that's a normal, quiet state).
-    if (data.configured && data.error) {
-      const warn = document.createElement('div')
-      warn.className = 'notif-auth-warn'
-      warn.style.cssText = 'font-size:10px;color:rgba(255,100,100,0.7);padding:4px 0 8px;font-family:var(--font-mono)'
-      warn.textContent = '⚠ Email sync failed — recheck it in setup'
-      widget.appendChild(warn)
-      return
-    }
-
-    data.previews.forEach(p => {
-      const timeLabel = _notifTimeLabel(p.date)
-      const item = document.createElement('div')
-      item.className = 'notif-item'
-      item.innerHTML = `
-        <div class="notif-icon" style="color:#f4b183;background:rgba(244,177,131,.15)"><span class="msr">mail</span></div>
-        <div class="notif-content">
-          <div class="notif-sender">${escapeHtml(p.sender)}</div>
-          <div class="notif-message">${escapeHtml(p.subject)}</div>
-        </div>
-        ${timeLabel ? `<span class="notif-time">${escapeHtml(timeLabel)}</span>` : ''}
-        <button class="notif-dismiss" aria-label="Dismiss">×</button>
-      `
-      item.querySelector('.notif-dismiss').addEventListener('click', () => {
-        item.remove()
-        _updateNotifCount(widget)
-      })
-      widget.appendChild(item)
-    })
-
-    _updateNotifCount(widget)
-
-    if (data.previews.length === 0) {
-      const empty = document.createElement('div')
-      empty.className = 'notif-item notif-empty'
-      empty.style.color = 'var(--dimmer)'
-      empty.textContent = "You're all caught up."
-      widget.appendChild(empty)
-    }
+    _emailFailed = !!(data.configured && data.error)
+    _emailItems  = (data.previews || []).filter(p => !_dismissedMail.has(mailKey(p)))
+    renderNotifications()
   } catch (err) {
     console.error('[main] fetchGmail error:', err)
   }
@@ -694,6 +747,11 @@ async function fetchTasks() {
   try {
     const res = await fetch('/api/tasks')
     const data = await res.json()
+    if (data.connected === false) {
+      const list = document.getElementById('tasks-list')
+      if (list) list.innerHTML = '<div class="task-item" style="color:var(--dimmer)">Couldn’t load your tasks</div>'
+      return
+    }
     if (data.tasks) renderTasks(data.tasks)
   } catch (err) {
     console.error('[main] fetchTasks error:', err)
@@ -775,12 +833,13 @@ if (typeof socket !== 'undefined') {
 let _newsHeadlines = []
 let _newsIdx = 0
 let _newsTimer = null
+let _newsEmptyText = 'No headlines'
 
 function renderNews() {
   const list = document.getElementById('news-list')
   if (!list) return
   if (_newsHeadlines.length === 0) {
-    list.innerHTML = '<div class="news-item"><span class="news-text" style="color:var(--dimmer)">No headlines</span></div>'
+    list.innerHTML = '<div class="news-item"><span class="news-text" style="color:var(--dimmer)">' + escapeHtml(_newsEmptyText) + '</span></div>'
     return
   }
   list.innerHTML = _newsHeadlines.slice(0, 4).map((h, i) => `
@@ -796,6 +855,11 @@ function fetchNews() {
     .then(r => r.json())
     .then(data => {
       _newsHeadlines = (data && data.headlines) || []
+      _newsEmptyText = !data || data.connected !== false ? 'No headlines'
+        : data.reason === 'not_configured' ? 'News is not set up'
+        : 'Couldn’t load the news'
+      const live = document.getElementById('news-live')
+      if (live) live.hidden = !_newsHeadlines.length || !!data.stale
       _newsIdx = 0
       renderNews()
       if (_newsTimer) clearInterval(_newsTimer)
@@ -1015,6 +1079,7 @@ async function fetchAll() {
     fetchAuthStatus(),
     fetchTasks(),
     fetchGmail(),
+    fetchWhatsApp(),
     fetchQuote(),
     fetchGallery()
   ])
@@ -1156,35 +1221,17 @@ document.addEventListener('briefing:complete', () => {
 
 // ── WhatsApp real-time events ───────────────
 if (typeof socket !== 'undefined') {
-  socket.on('whatsapp:message', (data) => {
-    const notifList = document.getElementById('widget-notifications')
-    if (!notifList) return
-
-    const item = document.createElement('div')
-    item.className = 'notif-item notif-new'
-    item.innerHTML = `
-      <div class="notif-icon" style="color:#8ec5ff;background:rgba(142,197,255,.15)"><span class="msr">chat</span></div>
-      <div class="notif-content">
-        <div class="notif-sender">${escapeHtml(data.from)}</div>
-        <div class="notif-message">${escapeHtml(data.text)}</div>
-      </div>
-      <span class="notif-time">now</span>
-      <button class="notif-dismiss" aria-label="Dismiss">×</button>
-    `
-    item.querySelector('.notif-dismiss').addEventListener('click', () => {
-      item.remove()
-      if (typeof _updateNotifCount === 'function') _updateNotifCount(notifList)
-    })
-    const firstItem = notifList.querySelector('.notif-item')
-    if (firstItem) notifList.insertBefore(item, firstItem)
-    else notifList.appendChild(item)
-
-    const items = notifList.querySelectorAll('.notif-item')
-    if (items.length > 5) items[items.length - 1].remove()
-    if (typeof _updateNotifCount === 'function') _updateNotifCount(notifList)
-
-    notifList.classList.add('widget-highlight')
-    setTimeout(() => notifList.classList.remove('widget-highlight'), 1000)
+  socket.on('whatsapp:message', async () => {
+    await fetchWhatsApp()
+    const card = document.getElementById('widget-notifications')
+    if (!card) return
+    card.classList.add('widget-highlight')
+    setTimeout(() => card.classList.remove('widget-highlight'), 1000)
+  })
+  // Dismissed on another screen
+  socket.on('whatsapp:read', ({ id }) => {
+    _waItems = _waItems.filter(c => c.id !== id)
+    renderNotifications()
   })
 
   socket.on('whatsapp:status', (data) => {
@@ -1202,10 +1249,10 @@ if (typeof socket !== 'undefined') {
 // ── Setup check — show QR overlay on fresh install ──────────
 fetch('/api/setup/qr-data')
   .then(r => r.json())
-  .then(data => { if (!data.setupComplete) showSetupScreen(data.setupURL) })
+  .then(data => { if (!data.setupComplete) showSetupScreen(data.setupURL, data.qrURL) })
   .catch(() => {})
 
-function showSetupScreen(setupURL) {
+function showSetupScreen(setupURL, qrURL) {
   const overlay = document.createElement('div')
   overlay.id = 'setup-overlay'
   overlay.style.cssText = [
@@ -1226,13 +1273,23 @@ function showSetupScreen(setupURL) {
 
   const script = document.createElement('script')
   script.src = 'https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js'
-  script.onload = () => {
-    QRCode.toCanvas(
-      document.getElementById('setup-qr-canvas'),
-      setupURL,
-      { width: 220, margin: 2, color: { dark: '#000000', light: '#ffffff' } }
-    )
+  // The QR link lets the phone in without typing a code, so it is short-lived:
+  // redraw it with a fresh one every 5 minutes while this screen is up.
+  const drawQR = (url) => {
+    const canvas = document.getElementById('setup-qr-canvas')
+    if (canvas && window.QRCode) {
+      QRCode.toCanvas(canvas, url,
+        { width: 220, margin: 2, color: { dark: '#000000', light: '#ffffff' } })
+    }
   }
+  script.onload = () => drawQR(qrURL || setupURL)
+  const qrTimer = setInterval(async () => {
+    if (!document.getElementById('setup-qr-canvas')) return clearInterval(qrTimer)
+    try {
+      const d = await fetch('/api/setup/qr-data').then(r => r.json())
+      drawQR(d.qrURL || d.setupURL)
+    } catch (e) { /* try again next time */ }
+  }, 5 * 60 * 1000)
   document.head.appendChild(script)
 
   if (typeof socket !== 'undefined') {

@@ -12,7 +12,7 @@ On wake word detected:
   6. speak.py              → speaker output
   7. POST /api/voice/state { state: idle }
 
-Wake word resolution (first match wins):
+Wake word resolution (first match wins; changes are picked up within ~5 s):
   1. config/wakeword.json, either form:
        { "name": "Hey Jarvis", "builtin": "hey_jarvis" }      ← use a bundled model
        { "name": "Hey Mirror", "file": "hey-mirror.onnx" }    ← custom model, loaded
@@ -64,6 +64,7 @@ SCRIPT_DIR      = os.path.dirname(os.path.abspath(__file__))
 # openWakeWord expects 16kHz mono 16-bit PCM, fed in 80ms chunks (1280 samples).
 SAMPLE_RATE     = 16000
 FRAME_LENGTH    = 1280
+CONFIG_CHECK_FRAMES = 60    # look for a changed wake phrase every ~5 s
 # Detection cutoff. openWakeWord's own default is 0.5, but this mic reads low:
 # a genuine "hey jarvis" measured 0.40-0.93 depending on distance and level,
 # while ambient noise stays <0.05. 0.35 keeps recall high with a wide margin
@@ -120,34 +121,46 @@ WAKE_MODEL      = os.environ.get('WAKE_MODEL', 'hey_jarvis')
 # framework was hardcoded below.
 WAKE_FRAMEWORK  = os.environ.get('WAKE_FRAMEWORK', '').strip().lower()
 
-# Custom model path — read from config/wakeword.json if present, then env.
+# config/wakeword.json wins over the environment (ecosystem.config.js sets
+# WAKE_MODEL, which used to override the phrase chosen in the setup wizard).
+# server/wakeword.js resolves the same file for the UI — keep the two in step.
 _wakeword_cfg_path = os.path.normpath(
     os.path.join(SCRIPT_DIR, '../../config/wakeword.json')
 )
+MODEL_PATH = os.environ.get('WAKE_WORD_PATH', '')
 _cfg_name = None
-if os.path.exists(_wakeword_cfg_path):
+
+def _config_mtime():
+    try:
+        return os.path.getmtime(_wakeword_cfg_path)
+    except OSError:
+        return None
+
+_cfg_mtime = _config_mtime()
+
+if _cfg_mtime is not None:
     try:
         with open(_wakeword_cfg_path) as _f:
             _wakeword_cfg = json.load(_f)
         _cfg_name = _wakeword_cfg.get('name')
 
-        # "builtin": pick one of openWakeWord's bundled models by name. This lets
-        # the config describe the real setup instead of pointing at a custom file
-        # that was never trained.
+        _model_file  = (_wakeword_cfg.get('file') or '').strip()
         _cfg_builtin = (_wakeword_cfg.get('builtin') or '').strip()
-        if _cfg_builtin and not os.environ.get('WAKE_MODEL'):
+        # "builtin" also names the fallback if the custom file is missing.
+        if _cfg_builtin:
             WAKE_MODEL = _cfg_builtin
-
-        _model_file = _wakeword_cfg.get('file', '')
-        if _model_file and not os.environ.get('WAKE_WORD_PATH'):
-            os.environ['WAKE_WORD_PATH'] = os.path.normpath(
+        if _model_file:
+            MODEL_PATH = os.path.normpath(
                 os.path.join(SCRIPT_DIR, 'wakewords', _model_file)
             )
+        elif _cfg_builtin:
+            MODEL_PATH = ''
     except Exception as _e:
         print(f'[wakeword] malformed config/wakeword.json ({_e}) — using built-in',
               flush=True)
 
-MODEL_PATH      = os.environ.get('WAKE_WORD_PATH', '')
+class ConfigChanged(Exception):
+    """The wake phrase was changed in the setup wizard."""
 
 def ts():
     return time.strftime('%H:%M:%S')
@@ -421,7 +434,7 @@ def load_model():
         log(f'Using custom wake word: {MODEL_PATH} ({framework})')
         model = _new_model(wakeword_models=[MODEL_PATH], inference_framework=framework)
         target_key = os.path.splitext(os.path.basename(MODEL_PATH))[0]
-        display = _cfg_name or 'Hey Mirror'
+        display = _cfg_name or target_key.replace('_', ' ').replace('-', ' ').title()
     else:
         if MODEL_PATH:
             spoken = WAKE_MODEL.replace('_', ' ')
@@ -490,10 +503,18 @@ def main():
     _dbg_peak_amp = 0
     _dbg_peak_in = -200.0
     _dbg_peak_score = 0.0
+    _frames_to_check = CONFIG_CHECK_FRAMES
+    restart = False
 
     try:
         while True:
             frame = mic.read()
+
+            _frames_to_check -= 1
+            if _frames_to_check <= 0:
+                _frames_to_check = CONFIG_CHECK_FRAMES
+                if _config_mtime() != _cfg_mtime:
+                    raise ConfigChanged()
 
             scores = model.predict(frame)
             score = scores.get(target_key, max(scores.values()) if scores else 0.0)
@@ -565,12 +586,20 @@ def main():
                 drain_stream(mic)      # clear the backlog that piled up
                 settle(mic, model)     # then let our own reply die out
 
+    except ConfigChanged:
+        log('Wake phrase changed — reloading')
+        restart = True
     except KeyboardInterrupt:
         log('Shutting down')
     finally:
         stream.stop_stream()
         stream.close()
         pa.terminate()
+
+    if restart:
+        # Start over in the same process slot once the mic is released, so this
+        # works the same under PM2 and when run by hand.
+        os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
 
 if __name__ == '__main__':
     main()

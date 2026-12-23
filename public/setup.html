@@ -739,11 +739,7 @@ function renderStep2(el) {
       <label class="field-label">Wake word</label>
       <div class="field-row">
         <select class="field-select" id="f-wake">
-          <option value="hey mirror" ${(saved.wakeWord||'hey mirror')==='hey mirror'?'selected':''}>Hey Mirror</option>
-          <option value="hey mira"   ${saved.wakeWord==='hey mira'?'selected':''}>Hey Mira</option>
-          <option value="hey jarvis" ${saved.wakeWord==='hey jarvis'?'selected':''}>Hey Jarvis</option>
-          <option value="hey nova"   ${saved.wakeWord==='hey nova'?'selected':''}>Hey Nova</option>
-          <option value="hey atlas"  ${saved.wakeWord==='hey atlas'?'selected':''}>Hey Atlas</option>
+          <option value="">Loading…</option>
         </select>
       </div>
     </div>
@@ -773,11 +769,35 @@ function renderStep2(el) {
   document.getElementById('f-name').addEventListener('input', checkValid)
   document.getElementById('f-city').addEventListener('input', checkValid)
   checkValid()
+  loadWakeOptions(saved.wakeWordId)
 
   document.getElementById('btn-continue').textContent = 'Continue →'
 
   // Override continue to POST first
   document.getElementById('btn-continue').onclick = saveProfile
+}
+
+// Only phrases with a voice model on this mirror are offered — any other phrase
+// would never be heard.
+async function loadWakeOptions(selectedId) {
+  const sel = document.getElementById('f-wake')
+  try {
+    const d = await fetch('/api/setup/wakeword').then(r => r.json())
+    const current = d.options.some(o => o.id === selectedId) ? selectedId : d.active.id
+    sel.innerHTML = ''
+    d.options.forEach(o => sel.add(new Option(o.phrase, o.id, false, o.id === current)))
+  } catch (e) {
+    // Leave the mirror's current phrase as it is
+    sel.innerHTML = ''
+    sel.add(new Option('Keep the current one', ''))
+  }
+}
+
+async function showWakePhrase() {
+  try {
+    const d = await fetch('/api/setup/wakeword').then(r => r.json())
+    document.querySelectorAll('[data-wake-phrase]').forEach(el => { el.textContent = d.active.phrase })
+  } catch (e) { /* the default text stays */ }
 }
 
 function generateBriefingOptions(selected) {
@@ -804,7 +824,7 @@ async function saveProfile() {
   const errEl = document.getElementById('profile-error')
   const name  = document.getElementById('f-name').value.trim()
   const city  = document.getElementById('f-city').value.trim()
-  const wakeWord    = document.getElementById('f-wake').value
+  const wakeWordId  = document.getElementById('f-wake').value
   const briefingTime = document.getElementById('f-briefing').value
   const weightKg    = parseInt(document.getElementById('f-weight').value) || 70
 
@@ -817,11 +837,11 @@ async function saveProfile() {
     const res = await fetch('/api/setup/user-profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, city, wakeWord, briefingTime, weightKg })
+      body: JSON.stringify({ name, city, wakeWordId, briefingTime, weightKg })
     })
     const data = await res.json()
     if (!res.ok) throw new Error(data.error || 'Save failed')
-    stepData.profile = { name, city, wakeWord, briefingTime, weightKg }
+    stepData.profile = { name, city, wakeWordId, briefingTime, weightKg }
     goToStep(3)
   } catch (err) {
     errEl.textContent = err.message
@@ -1450,6 +1470,11 @@ async function testWeather() {
   res.textContent = 'Fetching...'
   try {
     const data = await fetch('/api/weather').then(r => r.json())
+    if (data.connected === false) {
+      res.textContent = data.reason === 'not_configured' ? 'Not set up: the weather key is missing' : 'Weather service didn’t answer. Try again.'
+      btn.style.pointerEvents = ''
+      return
+    }
     res.textContent = `${data.temp}° · ${data.condition} · ${data.city}`
     btn.classList.add('done')
     onTestDone()
@@ -1465,11 +1490,12 @@ async function testVoice() {
   btn.style.pointerEvents = 'none'
   res.textContent = 'Asking Mira...'
   try {
-    await fetch('/api/voice', {
+    const reply = await fetch('/api/voice', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: 'Hello Mira' })
     })
+    if (!reply.ok) throw new Error('HTTP ' + reply.status)
     res.textContent = 'Mira responded on mirror ✓'
     btn.classList.add('done')
     onTestDone()
@@ -1525,9 +1551,9 @@ function renderStep8(el) {
     <div style="margin:20px 0">
       <p style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--dimmer);margin-bottom:12px;text-align:center">Try saying</p>
       <div class="commands-row">
-        <span class="command-pill">Hey Mira, good morning</span>
-        <span class="command-pill">Hey Mira, what's my day?</span>
-        <span class="command-pill">Hey Mira, play music</span>
+        <span class="command-pill"><span data-wake-phrase>Hey Jarvis</span>, good morning</span>
+        <span class="command-pill"><span data-wake-phrase>Hey Jarvis</span>, what's my day?</span>
+        <span class="command-pill"><span data-wake-phrase>Hey Jarvis</span>, play music</span>
       </div>
     </div>
 
@@ -1537,6 +1563,8 @@ function renderStep8(el) {
       <span style="color:var(--accent)">${window.location.origin}/setup</span>
     </p>
   `
+
+  showWakePhrase()
 
   // Hide bottom nav
   document.getElementById('bottom-nav').style.display = 'none'

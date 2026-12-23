@@ -2,6 +2,8 @@ const express = require('express')
 const router  = express.Router()
 const fs      = require('fs')
 const path    = require('path')
+const wakeword = require('../wakeword')
+const { safeError } = require('../utils/safe-error')
 
 // POST /api/setup/spotify-start
 // Launches npm run setup:spotify on the Pi in background.
@@ -53,7 +55,7 @@ router.get('/status', (req, res) => {
       google:      googleConnected,   // legacy indicator
       spotify:     spotifyConnected,
       whatsapp:    whatsappConnected,
-      wakeWord:    !!(process.env.WAKE_WORD_PATH || process.env.PORCUPINE_ACCESS_KEY),
+      wakeWord:    !!wakeword.active().phrase,
       complete:    !!userConfig.name
     }
   })
@@ -120,7 +122,8 @@ router.post('/calendar', async (req, res) => {
     const { events } = await icalCal.getTodayEvents({ timeoutMs: 10000 })
     verified = true; count = events.length
   } catch (err) {
-    warning = 'Saved, but fetching the feed failed: ' + err.message
+    warning = 'Saved, but the calendar link could not be read. Check that you copied the whole "Secret address in iCal format".'
+    console.error('[setup] iCal check failed:', safeError(err))
   }
 
   const io = req.app.get('io')
@@ -142,12 +145,24 @@ router.post('/spotify-device', (req, res) => {
   res.json({ success: true, name: String(name).trim() })
 })
 
+// GET /api/setup/wakeword — the phrase the mirror listens for, and the ones that
+// have a model and can therefore be offered
+router.get('/wakeword', (req, res) => {
+  res.json({ active: wakeword.active(), options: wakeword.options() })
+})
+
 // POST /api/setup/user-profile
 router.post('/user-profile', (req, res) => {
-  const { name, city, wakeWord, briefingTime, weightKg } = req.body
+  const { name, city, wakeWordId, briefingTime, weightKg } = req.body
 
   if (!name || !city) {
     return res.status(400).json({ error: 'Name and city are required' })
+  }
+
+  let phrase = wakeword.active()
+  if (wakeWordId) {
+    phrase = wakeword.select(wakeWordId)
+    if (!phrase) return res.status(400).json({ error: 'That wake phrase has no voice model on this mirror' })
   }
 
   const configPath = path.join(__dirname, '../../config/user.json')
@@ -159,7 +174,7 @@ router.post('/user-profile', (req, res) => {
     ...existing,
     name:         name.trim(),
     city:         city.trim(),
-    wakeWord:     wakeWord || 'hey mirror',
+    wakeWord:     phrase.phrase,
     briefingTime: briefingTime || '07:00',
     weightKg:     weightKg || 70,
     setupDate:    new Date().toISOString()
@@ -172,6 +187,7 @@ router.post('/user-profile', (req, res) => {
 
   const io = req.app.get('io')
   if (io) {
+    io.emit('wakeword-changed', { phrase: phrase.phrase })
     io.emit('setup:step-complete', {
       step: 'userProfile',
       name: userConfig.name,

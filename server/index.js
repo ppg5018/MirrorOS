@@ -33,6 +33,7 @@ const compression = require('compression')
 const logger = require('./logger')
 
 const auth = require('./middleware/auth')
+const pairing = require('./pairing')
 
 const app = express()
 const server = http.createServer(app)
@@ -61,9 +62,10 @@ app.use(cors(auth.corsOptions))
 app.use(express.json())
 app.use(logger.middleware)
 
-// Hand the shared secret to same-origin pages so browser requests
-// (dashboard, companion, karaoke) authenticate transparently.
-app.use(auth.issueKeyCookie)
+// Pairing (code on the mirror / setup QR) is the only thing an unknown device can
+// reach. Everything after the guard — pages, photos, API — needs the key.
+app.use(pairing.router)
+app.use(auth.requireAuth)
 
 // Root route
 app.get('/', (req, res) => {
@@ -140,9 +142,6 @@ function reconnect() { window.location.href = '/setup' }
 </html>`)
 })
 
-// Shared-secret guard for the whole API surface (loopback exempt).
-app.use('/api', auth.apiKeyGuard)
-
 // Routes
 app.use('/api/weather',     require('./routes/weather'))
 app.use('/api/calendar',    require('./routes/calendar'))
@@ -212,7 +211,6 @@ app.get('/api/briefing/status-full', (req, res) => {
 // Google OAuth callback — localhost redirect (Pi's own browser)
 app.get('/auth/google/callback', async (req, res) => {
   const { google } = require('googleapis')
-  const { getMirrorBaseURL } = require('./utils/network')
   const REDIRECT_URI = `http://localhost:${PORT}/auth/google/callback`
 
   const oauth2Client = new google.auth.OAuth2(
@@ -232,10 +230,11 @@ app.get('/auth/google/callback', async (req, res) => {
 
     if (io) io.emit('setup:step-complete', { step: 'google', success: true })
 
-    res.redirect(`${getMirrorBaseURL()}/setup?step=google&status=success`)
+    // Relative, so the mirror's own browser stays on localhost (its LAN address
+    // would count as an unpaired device).
+    res.redirect('/setup?step=google&status=success')
   } catch (err) {
-    const { getMirrorBaseURL: base } = require('./utils/network')
-    res.redirect(`${base()}/setup?step=google&status=error&msg=${encodeURIComponent(err.message)}`)
+    res.redirect(`/setup?step=google&status=error&msg=${encodeURIComponent(err.message)}`)
   }
 })
 
@@ -257,8 +256,11 @@ app.get('/api/setup/qr-data', (req, res) => {
   } catch (e) {}
 
   const base = getMirrorBaseURL()
+  // Only the mirror's own screen gets a pairing token to put in the QR code.
+  const onMirror = auth.isLoopback(req.socket.remoteAddress)
   res.json({
     setupURL:      `${base}/setup`,
+    qrURL:         !setupComplete && onMirror ? `${base}/setup?pair=${pairing.newSetupToken()}` : `${base}/setup`,
     setupComplete,
     mirrorIP:      getLanIP()
   })
@@ -280,6 +282,9 @@ app.post('/api/voice/volume', (req, res) => {
 // Socket.io
 io.on('connection', (socket) => {
   console.log(`[socket] client connected: ${socket.id}`)
+
+  // Pairing codes are shown only on the mirror's own screen.
+  if (auth.isLoopback(socket.handshake.address)) socket.join(pairing.KIOSK_ROOM)
 
   socket.on('announcement', ({ text }) => {
     if (!text) return

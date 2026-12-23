@@ -63,11 +63,14 @@ MirrorOS/                         ← on the Pi: /home/mira/Desktop/MirrorOs (lo
 │   ├── google-auth.js            ← Google OAuth helper
 │   ├── alarms.js                 ← Wall-clock alarms — load, 15s checker, ring/snooze/stop (config/alarms.json)
 │   ├── reminders.js              ← One-shot spoken reminders, persisted + rescheduled on boot (config/reminders.json)
+│   ├── speech.js                 ← speakText(): queued speak.py calls for reminders + briefings (never rejects)
+│   ├── pairing.js                ← /pair page: 6-digit code shown on the mirror → phone gets the key cookie
+│   ├── wakeword.js               ← Active wake phrase + phrases that have a model (mirrors wakeword.py's resolution)
 │   ├── ai/
 │   │   ├── claude.js             ← Claude calls, tool schemas, SYSTEM_PROMPT, conversation memory, TOOL_TO_WIDGET
 │   │   └── functions.js          ← Tool implementations (call internal API via get()/post()) + widget normalization
 │   ├── middleware/
-│   │   └── auth.js               ← Shared-secret guard: corsOptions, socketAuth, issueKeyCookie, apiKeyGuard
+│   │   └── auth.js               ← Shared-secret guard: corsOptions, socketAuth, requireAuth, setKeyCookie
 │   ├── routes/                   ← One Express router per feature (see API Routes)
 │   ├── helpers/
 │   │   └── spotify-auth.js       ← Spotify token load/refresh from config/spotify-token.json
@@ -78,10 +81,13 @@ MirrorOS/                         ← on the Pi: /home/mira/Desktop/MirrorOs (lo
 │   │   └── history-tracker.js    ← Appends to data/workout-history.ndjson
 │   ├── utils/
 │   │   ├── bounded-cache.js      ← LRU + TTL cache (caps memory on the Pi)
+│   │   ├── safe-error.js         ← safeError(err) — strips API keys/paths from URLs before logging
+│   │   ├── system-status.js      ← Real CPU temp, memory, disk, Wi-Fi for /api/status (null when unavailable)
 │   │   ├── network.js            ← getLanIP(), getMirrorBaseURL(), getGoogleRedirectURI()
 │   │   └── safe-path.js          ← isValidWorkoutId(), safeWorkoutPath() — path-traversal guard
 │   ├── whatsapp/
-│   │   └── client.js             ← Baileys connect, QR, in-memory messageStore (LRU, ~40 contacts)
+│   │   ├── client.js             ← Baileys connect, QR, in-memory messageStore (LRU, ~40 contacts)
+│   │   └── contacts.js           ← Saved contact names (config/whatsapp-contacts.json)
 │   ├── voice/
 │   │   ├── wakeword.py           ← openWakeWord always-listening loop; records → transcribe → /api/voice → speak
 │   │   ├── transcribe.py         ← Sarvam Saarika only; exit 3 = STT unavailable (no key / Sarvam down)
@@ -101,9 +107,13 @@ MirrorOS/                         ← on the Pi: /home/mira/Desktop/MirrorOs (lo
 │   ├── fitness-history.html
 │   ├── setup.html                ← Phone onboarding wizard
 │   ├── setup-guide.html
-│   ├── css/                      ← mirror.css, karaoke.css, karaoke-remote.css, fitness.css, fitness-history.css, screensaver.css
+│   ├── css/                      ← mirror.css, overlays.css (alarm, pairing code, live messages — shared), karaoke.css, karaoke-remote.css, fitness.css, fitness-history.css, screensaver.css
 │   ├── js/
-│   │   ├── main.js               ← Dashboard boot, clock, weather, calendar, tasks, wallpaper, viewport zoom
+│   │   ├── main.js               ← Dashboard boot, clock, weather, calendar, tasks, notifications, wallpaper
+│   │   ├── viewport.js           ← Canvas scale + rotation, shared by the dashboard and the workout page
+│   │   ├── pair-overlay.js       ← Shows the pairing code on the mirror
+│   │   ├── mirror-live.js        ← Alarms, replies, reminders and voice status on the workout page
+│   │   ├── companion-live.js     ← Phone app: real device, workout and memory data ([data-live] elements)
 │   │   ├── socket.js             ← Socket.io client — all dashboard socket listeners
 │   │   ├── spotify-player.js     ← Spotify Connect control (no SDK); polls /devices for the Mira speaker
 │   │   ├── music-widget.js       ← Now Playing widget
@@ -132,6 +142,7 @@ MirrorOS/                         ← on the Pi: /home/mira/Desktop/MirrorOs (lo
 ├── data/
 │   ├── workouts/                 ← Workout JSON definitions
 │   ├── gifs/                     ← Exercise animation GIFs (served at /data/gifs)
+│   ├── tasks.json                ← Task list when Google Tasks isn't linked
 │   ├── habits.json               ← Habits + per-day history
 │   ├── exercises.json
 │   └── workout-history.ndjson    ← Append-only workout log
@@ -155,6 +166,7 @@ MirrorOS/                         ← on the Pi: /home/mira/Desktop/MirrorOs (lo
 | `/karaoke/remote` | `public/karaoke-remote.html` | Phone remote for karaoke |
 | `/fitness` | `public/fitness.html` | Active workout mode |
 | `/fitness/history` | `public/fitness-history.html` | Workout history |
+| `/pair` | inline HTML in `server/pairing.js` | Enter the code shown on the mirror (only page open to unpaired devices) |
 | `/setup` | `public/setup.html` | Phone onboarding wizard |
 | `/setup-guide` | `public/setup-guide.html` | Setup help page |
 | `/reconnect` | inline HTML in `server/index.js` | Quick re-auth launcher (redirects to `/setup`) |
@@ -167,11 +179,12 @@ Static mounts: `/uploads` (photos, 1d cache), `/data/gifs` (7d immutable), `/scr
 
 ## Auth Model
 
-Every `/api/*` route and the Socket.io handshake are protected by a single shared secret (`server/middleware/auth.js`).
+Every page, static file, `/api/*` route and the Socket.io handshake are protected by a single shared secret (`server/middleware/auth.js`). **Never hand the key to a device that hasn't paired** — being on the Wi-Fi is not proof of ownership.
 
-- **Secret source (priority):** `MIRROR_API_KEY` env → `config/api-key` file (mode `0600`) → auto-generated with `crypto.randomBytes(32)` on first run and saved to the file.
-- **Loopback is exempt.** Requests from `127.0.0.1` / `::1` skip auth — this is how `wakeword.py`, the scheduler, and internal `functions.js` `get()/post()` calls work without a key.
-- **Browser clients** (dashboard, companion, karaoke) authenticate transparently via a same-origin `mirror_key` cookie set by `issueKeyCookie` (SameSite=lax).
+- **Secret source (priority):** `MIRROR_API_KEY` env → `config/api-key` file (mode `0600`) → auto-generated on first run. Generated keys start with `v2_`; an older file is replaced once, so phones paired before the change pair again.
+- **Loopback is exempt.** Requests from `127.0.0.1` / `::1` skip auth — this is how the kiosk browser, `wakeword.py`, the scheduler, and internal `functions.js` `get()/post()` calls work without a key. The mirror's own LAN address counts too, so a kiosk opened at `mira.local` works.
+- **Phones and other browsers** pair once (`server/pairing.js`): an unpaired page request redirects to `/pair`, the mirror shows a 6-digit code (`pair:show`, sent only to loopback sockets in room `kiosk`), and the right code sets the httpOnly `mirror_key` cookie. Codes last 5 minutes; 5 wrong tries lock pairing for 60 s.
+- **First-run setup QR** carries a 15-minute `?pair=<token>` so the setup phone needs no code. `/api/setup/qr-data` returns it only to loopback and only until setup is complete.
 - **Programmatic clients** may pass the key as `X-API-Key` header, `?key=` query param, or Socket.io handshake `auth.key` / `query.key`.
 - **CORS** (`auth.corsOptions`) allows localhost + private LAN ranges (`10.*`, `192.168.*`, `172.16–31.*`) with credentials.
 
@@ -188,26 +201,29 @@ Registered in `server/index.js`. All under `/api/*` (guarded except loopback).
 | `/api/weather` | `routes/weather.js` | OpenWeatherMap |
 | `/api/calendar` | `routes/calendar.js` | Google Calendar |
 | `/api/gmail` | `routes/gmail.js` | Gmail preview + name |
-| `/api/whatsapp` | `routes/whatsapp.js` | Messages, unread count, `GET /qr` for pairing |
+| `/api/whatsapp` | `routes/whatsapp.js` | Messages, unread count, `GET /qr` for pairing, `POST /read {id}` (dismiss) |
 | `/api/tasks` | `routes/tasks.js` | `GET` / `POST` / `DELETE {text}` / `PATCH {text}` (complete) |
 | `/api/habits` | `routes/habits.js` | `GET`, `POST`, `PATCH /check`, `PATCH /uncheck`, `DELETE` — streaks derived, not stored |
 | `/api/alarm` | `routes/alarm.js` | `GET` / `POST` / `PATCH` (enable/disable) / `DELETE`; `POST /snooze`, `POST /stop` |
 | `/api/backlight` | `routes/backlight.js` | `{ mode, brightness }` — fire-and-forget from clients |
 | `/api/voice` | `routes/voice.js` | **Main AI entry** — `POST { text }` → Claude → tool → `{ reply, tool }`; also `POST /state`, `POST /volume` |
-| `/api/status` | `routes/status.js` | System status |
+| `/api/status` | `routes/status.js` | Real device readings (`system`) + which services are connected (`integrations`) |
 | `/api/auth-status` | `routes/auth-status.js` | Which services are connected |
 | `/api/briefing` | `routes/briefing.js` | Morning briefing (also `GET /api/briefing/status-full` inline in index.js) |
 | `/api/media` | `routes/media.js` | `POST /pause`, `POST /resume` (used by voice loop to duck audio) |
 | `/api/music` | `routes/music.js` | Music helpers |
-| `/api/news` | `routes/news.js` | Headlines (currently mock in `functions.get_news`) |
+| `/api/news` | `routes/news.js` | Headlines (NewsAPI) — also used by the `get_news` tool |
 | `/api/spotify` | `routes/spotify.js` | See Spotify table below |
 | `/api/quote` | `routes/quote.js` | `GET` current, `POST /refresh`; exports `{ router, setupQuoteCron }` |
 | `/api/photos` | `routes/photos.js` | Slideshow photo CRUD |
 | `/api/fitness` | `routes/fitness.js` | `GET /workouts`, `GET /state`, `POST /start`, `POST /action` |
 | `/api/karaoke` | `routes/karaoke.js` | `GET /lyrics?artist=&track=&album=` — LRCLIB fetch + parse, 24h cache |
 | `/api/screensaver` | `routes/screensaver.js` | Upload/list/delete videos, settings, `POST /trigger` |
-| `/api/setup` | `routes/setup.js` | Onboarding: status, user-profile, Google/Spotify auth URLs + paste-url, WhatsApp QR, complete |
+| `/api/setup` | `routes/setup.js` | Onboarding: status, user-profile, `GET /wakeword` (active phrase + options), Google/Spotify auth URLs + paste-url, WhatsApp QR, complete |
 | `/api/sensors/motion` | inline in `index.js` | PIR → emits `motion` + may trigger briefing |
+
+### No invented data
+Weather, calendar, news and tasks never return samples. When a source is missing or failing they return `connected: false` with `reason: 'not_configured' | 'not_connected' | 'error'`; weather and news may serve the last real reading with `stale: true` for a few hours. Every client (dashboard, companion, setup, Claude tools) must show that state rather than an empty or made-up one.
 
 ### Spotify — `/api/spotify/`
 | Endpoint | Purpose |
@@ -274,7 +290,7 @@ Model: **`claude-haiku-4-5`**. Schemas live in `server/ai/claude.js` (`tools[]`)
 | `alarm_control` | set / list / delete / enable / disable / snooze / stop wall-clock alarms |
 | `control_slideshow` | Photo slideshow: next/prev/pause/resume/show/hide |
 | `get_quote` | Get (`refresh:false`) or generate (`refresh:true`) the daily quote |
-| `get_news` | Headlines (mock data currently) |
+| `get_news` | Headlines from `/api/news` |
 | `morning_briefing` | Aggregates weather + calendar + tasks + WhatsApp |
 | `fitness_control` | start / pause / resume / skip / stop / status / list_workouts |
 | `karaoke_control` | open / close / fetch_lyrics / play |
@@ -333,7 +349,10 @@ The tool loop is agentic: one assistant turn may contain multiple `tool_use` blo
 | `fitness:next_exercise` / `fitness:rest_start` / `fitness:timer_tick` / `fitness:complete` | `{…}` | Workout progression |
 | `whatsapp:qr` | `{ qr }` | Pairing QR string |
 | `whatsapp:status` | `{ connected }` | WhatsApp connection state |
-| `whatsapp:message` | `{ from, text, … }` | Incoming message |
+| `whatsapp:message` | `{ id, from, text, … }` | Incoming message |
+| `whatsapp:read` | `{ id }` | Chat dismissed on one screen |
+| `wakeword-changed` | `{ phrase }` | Wake phrase chosen in setup |
+| `pair:show` / `pair:hide` | `{ code, expiresAt }` | Pairing code — **kiosk (loopback) sockets only** |
 | `setup:step-complete` / `setup:complete` | `{ step, success }` | Onboarding progress |
 
 ### Client → server
@@ -369,7 +388,7 @@ wakeword.py (openWakeWord — default keyword "jarvis", custom .onnx supported)
 
 The dashboard's AI test input bar (`initTestInput()` in `main.js`) bypasses the wake word and calls `POST /api/voice` directly.
 
-**Conversation memory** (`server/ai/claude.js`): last 5 exchanges (10 messages), 10-minute TTL. History is always plain `{role, content:string}` — never raw `tool_use` blocks. `lastToolContext` is injected into the next user message so follow-ups like "play that again" resolve. Reset phrases ("start over", "nevermind", "reset"…) clear it. The system prompt is sent with `cache_control: ephemeral`.
+**Conversation memory** (`server/ai/claude.js`): last 5 exchanges (10 messages), 10-minute TTL. History is always plain `{role, content:string}` — never raw `tool_use` blocks. `lastToolContext` is injected into the next user message so follow-ups like "play that again" resolve. Reset phrases ("start over", "nevermind", "reset"…) clear it only when they are the **whole** sentence. Every user message ends with the current date and time (`nowNote()`), because the model has no clock; it stays out of the cached system prompt. The system prompt is sent with `cache_control: ephemeral`.
 
 ---
 
@@ -388,7 +407,7 @@ The dashboard's AI test input bar (`initTestInput()` in `main.js`) bypasses the 
 - Exports: `start(io)`, `stop()`, `triggerBriefing(io)`, `triggerBriefingFromPIR(io)`, `getBriefingStatus()`, `getNextBriefingTime()`.
 
 **Persistence subsystems** — all init'd in `index.js` boot after `server.listen`:
-- `alarms.init(io)` — loads `config/alarms.json`, runs a checker every ~15s; one-shot alarms self-remove, recurring repeat.
+- `alarms.init(io)` — loads `config/alarms.json`, runs a checker every ~15s; one-shot alarms self-remove, recurring repeat. An unanswered alarm stops after `ALARM_RING_MINUTES` (default 5); alarms due meanwhile queue and ring next.
 - `reminders.init(io)` — reloads `config/reminders.json`, reschedules pending, fires any that came due while offline (within 2h).
 - `quote.setupQuoteCron(io)`.
 - WhatsApp connects 3s after boot (non-fatal if it fails — the mirror runs without it).
@@ -452,7 +471,7 @@ fetch('/api/backlight', { method: 'POST', ... }).catch(() => {})
 ```
 
 ### Viewport scaling
-The dashboard is **portrait** (810×1440 canvas) on a monitor that is physically turned on its side while the Pi still outputs landscape. `main.js` applies one `transform` (translate + rotate + scale) to `<body>` to fit and rotate the canvas. Rotation comes from `?rotate=90|-90|0` (saved in `localStorage` as `mira_rotate`; default `90` = content turned clockwise). Because body is transformed, it is the containing block for `position: fixed` overlays — size them to the 810×1440 canvas, not `100vw/100vh`.
+The dashboard is **portrait** (810×1440 canvas) on a monitor that is physically turned on its side while the Pi still outputs landscape. `viewport.js` applies one `transform` (translate + rotate + scale) to `<body>` to fit and rotate the canvas. Rotation comes from `?rotate=90|-90|0` (saved in `localStorage` as `mira_rotate`; default `90` = content turned clockwise). Because body is transformed, it is the containing block for `position: fixed` overlays — size them to the 810×1440 canvas, not `100vw/100vh`. The workout page uses the same code with a 1080×1920 portrait layout (`body.portrait`); on a landscape browser with `?rotate=0` it keeps the 1920×1080 layout.
 
 ---
 
@@ -476,6 +495,8 @@ GOOGLE_CLIENT_ID=         # Calendar + Gmail
 GOOGLE_CLIENT_SECRET=
 NEWSAPI_KEY=
 EXERCISEDB_API_KEY=
+
+ALARM_RING_MINUTES=5      # Unanswered alarm goes quiet after this
 
 # Morning briefing
 BRIEFING_CRON=0 7 * * *
@@ -506,6 +527,8 @@ Voice-process env (set in `ecosystem.config.js`, not `.env`) — these are the n
 `SARVAM_API_KEY` (+ `SARVAM_STT_*` / `SARVAM_TTS_*`) lives in `.env`; it is **required** for STT (the only engine) and enables Sarvam TTS (else Piper → pyttsx3); **`SARVAM_TTS_MODEL` must be `bulbul:v3`** — Sarvam retired `bulbul:v2` and it now 400s on every request. Legacy v2 speaker names are auto-remapped in `speak.py`.
 
 `WAKE_KEYWORD`, `KEYWORD_PATH` and `PORCUPINE_ACCESS_KEY` are dead names from the old Porcupine engine — nothing reads them. Don't add them back.
+
+The setup wizard writes `config/wakeword.json`; `wakeword.py` notices within ~5 s and restarts itself. `server/wakeword.js` resolves the same file for the UI — change both together. Only phrases with a model may be offered or shown.
 
 **Wake word resolution order:** `config/wakeword.json` (`{"builtin": "hey_jarvis"}` or `{"file": "custom.onnx"}` loaded from `server/voice/wakewords/`) → `WAKE_WORD_PATH` → `WAKE_MODEL`. A config naming a `file` that doesn't exist falls back to the built-in and logs a loud warning — that mismatch means the mirror listens for a different phrase than the config advertises.
 

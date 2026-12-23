@@ -4,7 +4,13 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+html { width: 100%; height: 100%; overflow: hidden; background: #000; }
 body {
+  /* viewport.js scales + rotates this fixed-size canvas onto the screen */
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
   background: #000;
   color: #fff;
   font-family: 'Inter', sans-serif;
@@ -13,6 +19,7 @@ body {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
+body.portrait, body.portrait #fitness-app { width: 1080px; height: 1920px; }
 
 #fitness-app {
   width: 1920px;
@@ -21,9 +28,6 @@ body {
   flex-direction: column;
   overflow: hidden;
 }
-
-/* ── VIEWPORT SCALING ── */
-/* same approach as main mirror — zoom to fit any screen */
 
 /* ============================================
    WORKOUT SELECTOR
@@ -864,3 +868,38 @@ body {
 .progress-dot {
   transition: background 0.3s ease, transform 0.3s ease;
 }
+
+/* ============================================
+   PORTRAIT (side-mounted mirror, 1080×1920)
+   Exercise on top across the full width; numbers bottom-left, progress
+   bottom-right. Text is larger because it is read from the workout mat.
+   ============================================ */
+body.portrait #main-grid {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "mid mid" "left right";
+}
+body.portrait #col-mid   { grid-area: mid; border-right: none; border-bottom: 1px solid #2a2a2a; }
+body.portrait #col-left  { grid-area: left; }
+body.portrait #col-right { grid-area: right; }
+
+body.portrait #exercise-image-wrap { height: 416px; }
+body.portrait #instructions-list   { flex: none; max-height: 300px; }
+body.portrait .instruction-text    { font-size: 18px; line-height: 1.5; padding-top: 0; }
+body.portrait .muscle-tag          { font-size: 15px; }
+body.portrait #exercise-name       { font-size: 38px; }
+body.portrait #exercise-sets-reps  { font-size: 20px; }
+body.portrait #current-set-display { font-size: 84px; }
+body.portrait #timer-display,
+body.portrait #timer-display.active { font-size: 104px; }
+body.portrait #form-tip-text       { font-size: 18px; }
+body.portrait #up-next-name        { font-size: 20px; }
+body.portrait .exercise-row-name   { font-size: 17px; }
+body.portrait .exercise-row-sets   { font-size: 14px; }
+body.portrait .warmup-label,
+body.portrait .rest-overlay-label  { font-size: 20px; }
+body.portrait .warmup-countdown    { font-size: 220px; }
+body.portrait .warmup-exercise-name { font-size: 30px; }
+body.portrait .rest-up-next-name   { font-size: 30px; }
+body.portrait .completion-motivational { font-size: 22px; }
+body.portrait .selector-grid       { grid-template-columns: repeat(2, 1fr); }

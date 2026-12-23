@@ -1,11 +1,9 @@
 const cron = require('node-cron')
-const path = require('path')
-const { spawn } = require('child_process')
 const fetch = require('node-fetch')
 const logger = require('./logger')
+const { speakText } = require('./speech')
 
 const BASE = `http://localhost:${process.env.PORT || 3000}`
-const SPEAK_SCRIPT = path.join(__dirname, 'voice/speak.py')
 
 // Override via .env: e.g. BRIEFING_CRON="30 6 * * *" for 6:30am
 const BRIEFING_CRON = process.env.BRIEFING_CRON || '0 7 * * *'
@@ -17,9 +15,9 @@ let briefingInProgress = false
 // ── Data aggregation ───────────────────────────────────────
 async function getData() {
   const [weather, calendar, tasks, whatsapp] = await Promise.all([
-    fetch(`${BASE}/api/weather`).then(r => r.json()).catch(() => ({})),
-    fetch(`${BASE}/api/calendar`).then(r => r.json()).catch(() => ({ events: [] })),
-    fetch(`${BASE}/api/tasks`).then(r => r.json()).catch(() => ({ tasks: [] })),
+    fetch(`${BASE}/api/weather`).then(r => r.json()).catch(() => ({ connected: false })),
+    fetch(`${BASE}/api/calendar`).then(r => r.json()).catch(() => ({ events: [], connected: false })),
+    fetch(`${BASE}/api/tasks`).then(r => r.json()).catch(() => ({ tasks: [], connected: false })),
     fetch(`${BASE}/api/whatsapp`).then(r => r.json()).catch(() => ({ unread: 0 }))
   ])
   return { weather, calendar, tasks, whatsapp }
@@ -33,9 +31,16 @@ function buildFallbackText(data) {
   const unread  = whatsapp.unread || 0
   const high    = (tasks.tasks || []).find(t => !t.done && t.priority === 'high')
 
-  let text = `Good morning! It's ${weather.temp || '--'}°C and ${weather.condition || 'clear'} in ${weather.city || 'Pune'}. `
+  let text = 'Good morning! '
+  if (typeof weather.temp === 'number') {
+    text += `It's ${weather.temp}°C and ${weather.condition} in ${weather.city}. `
+  } else {
+    text += `I couldn't get the weather this morning. `
+  }
 
-  if (events > 0) {
+  if (calendar.connected === false) {
+    // Say nothing: "no events" would be a claim we can't back up.
+  } else if (events > 0) {
     const first = calendar.events[0]
     text += `First up: ${first.title} at ${first.time}. `
   } else {
@@ -58,26 +63,15 @@ async function buildBriefingText(data) {
       const prompt =
         `Morning briefing data: ${JSON.stringify(data)}. ` +
         `Generate a warm, energetic spoken morning briefing in under 4 sentences. ` +
-        `Mention the weather, the first calendar event, and any high-priority tasks.`
-      const result = await processQuery(prompt, null)
+        `Mention the weather, the first calendar event, and any high-priority tasks. ` +
+        `Leave out any section marked connected: false.`
+      const result = await processQuery(prompt, null, { internal: true })
       if (result.reply) return result.reply
     } catch (err) {
       logger.warn(`[scheduler] Claude unavailable (${err.message}) — using template`)
     }
   }
   return buildFallbackText(data)
-}
-
-// ── speak.py wrapper ───────────────────────────────────────
-function speakText(text) {
-  return new Promise((resolve) => {
-    const proc = spawn('python3', [SPEAK_SCRIPT, text], { stdio: 'inherit' })
-    proc.on('close', resolve)
-    proc.on('error', (err) => {
-      logger.warn(`[scheduler] speak.py unavailable: ${err.message}`)
-      resolve()
-    })
-  })
 }
 
 // ── Main trigger function (exported for manual + tool use) ──
@@ -96,7 +90,7 @@ async function triggerBriefing(io) {
       io.emit('notification', { type: 'briefing', message: 'Morning briefing' })
     }
 
-    // Speak aloud via pyttsx3
+    // Speak aloud (server/speech.js → speak.py)
     await speakText(text)
     lastBriefingTime = Date.now()
 

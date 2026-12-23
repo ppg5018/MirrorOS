@@ -2,13 +2,19 @@
    MirrorOS — Fitness UI (connects to WorkoutEngine via Socket.io)
    ============================================ */
 
-// ── Viewport scaling ──
-;(function applyScale() {
-  document.documentElement.style.zoom = Math.min(window.innerWidth / 1920, window.innerHeight / 1080)
-})()
-window.addEventListener('resize', function () {
-  document.documentElement.style.zoom = Math.min(window.innerWidth / 1920, window.innerHeight / 1080)
-})
+// ── Viewport scaling + rotation ──
+// On the side-mounted mirror the page is rotated like the dashboard and laid out
+// in portrait. A landscape browser with rotation off keeps the wide layout; a
+// screen that is already portrait (a phone) is never rotated.
+function applyFitnessLayout() {
+  var landscape = window.innerWidth >= window.innerHeight
+  var rotation  = landscape ? MiraViewport.rotation : 0
+  var portrait  = !landscape || rotation !== 0
+  document.body.classList.toggle('portrait', portrait)
+  MiraViewport.fit(portrait ? 1080 : 1920, portrait ? 1920 : 1080, rotation)
+}
+applyFitnessLayout()
+window.addEventListener('resize', applyFitnessLayout)
 
 var socket = io()
 var currentState    = null

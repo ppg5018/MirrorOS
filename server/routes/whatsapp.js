@@ -4,7 +4,8 @@ const {
   getMessages,
   getMessagesFromContact,
   getConnectionStatus,
-  getQR
+  getQR,
+  markAsRead
 } = require('../whatsapp/client')
 
 router.get('/', (req, res) => {
@@ -33,6 +34,14 @@ router.get('/contact/:name', (req, res) => {
   const data = getMessagesFromContact(req.params.name)
   if (!data) return res.status(404).json({ error: 'Contact not found' })
   res.json(data)
+})
+
+// POST /api/whatsapp/read — body { id }. The mirror's × button.
+router.post('/read', (req, res) => {
+  const { id } = req.body || {}
+  if (!id || typeof id !== 'string') return res.status(400).json({ error: 'id is required' })
+  markAsRead(id)
+  res.json({ success: true })
 })
 
 module.exports = router

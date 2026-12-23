@@ -1,31 +1,14 @@
 const express = require('express')
 const router = express.Router()
 const fetch = require('node-fetch')
+const { safeError } = require('../utils/safe-error')
 
-const MOCK = {
-  temp: 18,
-  feelsLike: 16,
-  high: 24,
-  low: 12,
-  weatherMain: 'Clear',
-  condition: 'Clear',
-  city: 'Pune',
-  humidity: 65,
-  icon: '☀️',
-  // Hourly strip (matches the Mira design)
-  hourly: [
-    { label: '7a',  temp: 15, condition: 'Clear' },
-    { label: '9a',  temp: 19, condition: 'Clear' },
-    { label: '12p', temp: 23, condition: 'Clear' },
-    { label: '3p',  temp: 24, condition: 'Clouds' },
-    { label: '6p',  temp: 20, condition: 'Clouds' }
-  ],
-  forecast: [
-    { day: 'MON', temp: 31, condition: 'Clear', icon: '🌤' },
-    { day: 'TUE', temp: 29, condition: 'Clouds', icon: '⛅' },
-    { day: 'WED', temp: 33, condition: 'Clear', icon: '☀️' },
-    { day: 'THU', temp: 27, condition: 'Rain', icon: '🌧' }
-  ]
+// Never invent weather. When the service can't be reached we serve the last real
+// reading (marked stale) for a few hours, and after that say it is unavailable.
+const STALE_MAX = 3 * 60 * 60 * 1000
+
+function unavailable(reason) {
+  return { connected: false, reason }
 }
 
 // Format an hour (0-23) as the compact label the design uses: "7a", "12p", "3p".
@@ -68,8 +51,8 @@ router.get('/', async (req, res) => {
   }
 
   if (!apiKey) {
-    console.log('[weather] no API key — returning mock data')
-    return res.json(MOCK)
+    console.log('[weather] OPENWEATHER_API_KEY not set')
+    return res.json(unavailable('not_configured'))
   }
 
   try {
@@ -151,6 +134,7 @@ router.get('/', async (req, res) => {
     }
 
     const data = {
+      connected: true,
       temp: Math.round(current.main.temp),
       feelsLike: Math.round(current.main.feels_like),
       high: Math.round(high),
@@ -170,8 +154,11 @@ router.get('/', async (req, res) => {
     console.log(`[weather] fetched live data for ${city}: ${data.temp}°C, ${data.condition}`)
     res.json(data)
   } catch (err) {
-    console.error('[weather] fetch failed:', err.message, '— returning mock')
-    res.json(MOCK)
+    console.error('[weather] fetch failed:', safeError(err))
+    if (cache.data && Date.now() - cache.ts < STALE_MAX) {
+      return res.json({ ...cache.data, stale: true, updatedAt: new Date(cache.ts).toISOString() })
+    }
+    res.json(unavailable('error'))
   }
 })
 

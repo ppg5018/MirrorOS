@@ -21,6 +21,9 @@ config/reminders.json
 config/alarms.json
 config/imap.json
 config/asx.json
+config/calendar.json
+config/whatsapp-contacts.json
+config/spotify-device.json
 config/*.bak
 config/_backup_*/
 __pycache__/
@@ -30,5 +33,6 @@ server/voice/piper-voices/
 .~*
 MirrorOS_Parts_List.xlsx
 data/habits.json
+data/tasks.json
 data/workouts/*.bak
 data/thumbs/

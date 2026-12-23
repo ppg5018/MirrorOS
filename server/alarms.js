@@ -16,11 +16,17 @@ const STORE = path.join(__dirname, '../config/alarms.json')
 // the Pi.
 const CHECK_INTERVAL_MS = 15 * 1000
 
+// An alarm nobody dismisses stops by itself after this long. Without a limit one
+// ignored alarm kept `ringing` set forever and silenced every later alarm.
+const MAX_RING_MS = Math.max(1, parseFloat(process.env.ALARM_RING_MINUTES) || 5) * 60 * 1000
+
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
 let io = null
 let alarms = []            // [{ id, time:'HH:MM', label, enabled, days:[0-6], lastFired:'YYYY-MM-DDTHH:MM' }]
 let ringing = null         // { id, time, label } — the alarm currently sounding, or null
+let ringTimer = null         // auto-stop for the ringing alarm
+let queue = []               // ids that came due while another alarm was ringing
 let checkTimer = null
 
 // ── Persistence ─────────────────────────────────────────────
@@ -146,6 +152,14 @@ function fire(alarm) {
   ringing = { id: alarm.id, time: alarm.time, label: alarm.label || '' }
   console.log('[alarm] ringing:', alarm.time, alarm.label || '')
 
+  clearTimeout(ringTimer)
+  ringTimer = setTimeout(() => {
+    console.log('[alarm] not dismissed, stopping:', alarm.time, alarm.label || '')
+    endRing()
+    emitUpdate()
+  }, MAX_RING_MS)
+  if (ringTimer.unref) ringTimer.unref()
+
   if (io) {
     io.emit('alarm:ring', { ...ringing })
     // Also surface it through the AI card so it is spoken aloud.
@@ -161,12 +175,24 @@ function fire(alarm) {
   emitUpdate()
 }
 
+// Silence the current ring, then start the next alarm that came due meanwhile.
+function endRing() {
+  clearTimeout(ringTimer)
+  ringTimer = null
+  if (ringing) { ringing = null; if (io) io.emit('alarm:stop', {}) }
+
+  while (queue.length) {
+    const id   = queue.shift()
+    const next = alarms.find(a => a.id === id && a.enabled !== false)
+    if (next) { fire(next); return }   // deleted / switched off → skip it
+  }
+}
+
 // Stop the currently ringing alarm (voice: "stop" / "dismiss" / "turn it off").
 function stopRinging() {
   if (!ringing) return { success: false, message: 'No alarm is ringing right now.' }
   const was = ringing
-  ringing = null
-  if (io) io.emit('alarm:stop', {})
+  endRing()
   emitUpdate()
   return { success: true, message: 'Alarm dismissed.', time: was.time }
 }
@@ -175,9 +201,6 @@ function stopRinging() {
 function snooze(minutes) {
   const mins = Math.min(120, Math.max(1, parseInt(minutes, 10) || 9))
   const label = ringing && ringing.label ? ringing.label : ''
-  // Clear the current ring first (whether or not one is active).
-  if (ringing) { ringing = null; if (io) io.emit('alarm:stop', {}) }
-
   const t = new Date(Date.now() + mins * 60 * 1000)
   const time = pad(t.getHours()) + ':' + pad(t.getMinutes())
   const alarm = {
@@ -190,26 +213,32 @@ function snooze(minutes) {
   }
   alarms.push(alarm)
   save()
+  // Clear the current ring (whether or not one is active).
+  endRing()
   emitUpdate()
   return { success: true, message: `Snoozed for ${mins} minutes — I'll wake you at ${time}.`, time }
 }
 
 // ── The checker ────────────────────────────────────────────
 function tick() {
-  if (ringing) return               // don't stack rings — wait for dismiss/snooze
   const { hhmm, date, dow } = nowParts()
   const key = date + 'T' + hhmm
 
-  const due = alarms.find(a =>
+  const due = alarms.filter(a =>
     a.enabled !== false &&
     a.time === hhmm &&
     a.lastFired !== key &&
     (!a.days || !a.days.length || a.days.includes(dow))
   )
-  if (!due) return
+  if (!due.length) return
 
-  due.lastFired = key               // guard against re-firing within the same minute
-  fire(due)
+  // Mark every due alarm now, even ones that have to wait for the current ring,
+  // so a second alarm in the same minute is queued instead of lost.
+  due.forEach(a => {
+    a.lastFired = key               // guard against re-firing within the same minute
+    queue.push(a.id)
+  })
+  if (!ringing) endRing()           // nothing sounding — start the first in the queue
 }
 
 // ── Public API ─────────────────────────────────────────────
@@ -273,7 +302,7 @@ function deleteAlarm(query) {
   const ids = new Set(matches.map(a => a.id))
   alarms = alarms.filter(a => !ids.has(a.id))
   // If the ringing alarm was deleted, silence it too.
-  if (ringing && ids.has(ringing.id)) { ringing = null; if (io) io.emit('alarm:stop', {}) }
+  if (ringing && ids.has(ringing.id)) endRing()
   save()
   emitUpdate()
   return { success: true, deleted: matches.map(viewAlarm) }

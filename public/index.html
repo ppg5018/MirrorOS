@@ -20,7 +20,8 @@
     rel="stylesheet" />
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/mirror.css?v=mira-rotate1" />
+  <link rel="stylesheet" href="css/mirror.css?v=mira-fix1" />
+  <link rel="stylesheet" href="css/overlays.css?v=mira-fix1" />
   <link rel="stylesheet" href="css/screensaver.css?v=mira-rotate1" />
 </head>
 
@@ -96,7 +97,7 @@
       <div class="glass news-card m-card-hover" id="widget-news">
         <div class="widget-label label-row">
           <span><span class="msr">newspaper</span>News</span>
-          <span class="news-live">Live</span>
+          <span class="news-live" id="news-live" hidden>Live</span>
         </div>
         <div class="news-list" id="news-list"></div>
       </div>
@@ -135,7 +136,7 @@
     <div class="mira-footer">
       <div class="orb-wrap ai-card" id="widget-ai-bar">
         <div class="orb-panel" id="orb-panel">
-          <div class="ai-card-hint">Say <span>"Hey Mirror"</span> to begin.</div>
+          <div class="ai-card-hint">Say <span>“Hey Jarvis”</span> to begin.</div>
           <div class="orb-input-row">
             <input type="text" id="orb-input" class="orb-input" placeholder="Ask Mira anything…" autocomplete="off" />
             <button class="orb-send" id="orb-send"><span class="msr">arrow_upward</span></button>
@@ -216,7 +217,9 @@
 
   <!-- Scripts -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="js/socket.js"></script>
+  <script src="js/socket.js?v=mira-fix1"></script>
+  <script src="js/viewport.js?v=mira-fix1"></script>
+  <script src="js/pair-overlay.js?v=mira-fix1"></script>
   <script src="js/backlight.js"></script>
   <script src="js/media.js"></script>
   <script src="js/weather-icons.js"></script>
@@ -224,10 +227,10 @@
   <script src="js/music-widget.js?v=mira-rotate1"></script>
   <script src="js/spotify-player.js"></script>
   <script src="js/fitness-widget.js"></script>
-  <script src="js/alarm-widget.js?v=mira-rotate1"></script>
+  <script src="js/alarm-widget.js?v=mira-fix1"></script>
   <script src="js/modes/karaoke.js"></script>
   <script src="js/screensaver.js?v=mira-rotate1"></script>
-  <script src="js/main.js?v=mira-rotate1"></script>
+  <script src="js/main.js?v=mira-fix1"></script>
 </body>
 
 </html>

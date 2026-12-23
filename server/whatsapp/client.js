@@ -15,6 +15,7 @@ const qrcode = require('qrcode-terminal')
 const pino = require('pino')
 const path = require('path')
 const fs = require('fs')
+const contacts = require('./contacts')
 
 const AUTH_FOLDER = path.join(__dirname, '../../config/whatsapp-auth')
 
@@ -38,6 +39,33 @@ let isConnected = false
 let io = null
 let qrString = null
 
+// Group titles, looked up once per group. The promise is cached so a burst of
+// messages makes one request.
+const groupNames = new Map()
+const MAX_GROUPS = 100
+
+async function groupName(jid) {
+  if (!groupNames.has(jid)) {
+    if (groupNames.size >= MAX_GROUPS) groupNames.delete(groupNames.keys().next().value)
+    const lookup = sock.groupMetadata(jid).then(g => g.subject || null)
+    lookup.catch(() => {})        // handled below; avoid an unhandled rejection
+    groupNames.set(jid, lookup)
+  }
+  // Don't hold a message back for a slow lookup; the title is ready next time.
+  const slow = new Promise(resolve => setTimeout(resolve, 3000, null))
+  try {
+    return await Promise.race([groupNames.get(jid), slow])
+  } catch (e) {
+    groupNames.delete(jid)        // try again on the next message
+    return null
+  }
+}
+
+function personName(jid, msg) {
+  return contacts.savedName(jid) || msg.pushName || msg.verifiedBizName ||
+         contacts.phoneNumber(jid) || 'Unknown sender'
+}
+
 async function connectWhatsApp(socketIO) {
   io = socketIO
   fs.mkdirSync(AUTH_FOLDER, { recursive: true })
@@ -58,6 +86,11 @@ async function connectWhatsApp(socketIO) {
   })
 
   sock.ev.on('creds.update', saveCreds)
+
+  // Names saved in the owner's phone
+  sock.ev.on('contacts.upsert', list => contacts.remember(list))
+  sock.ev.on('contacts.update', list => contacts.remember(list))
+  sock.ev.on('messaging-history.set', ({ contacts: list }) => contacts.remember(list))
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect, qr } = update
@@ -88,6 +121,8 @@ async function connectWhatsApp(socketIO) {
           })
         }, 5000)
       } else {
+        contacts.clear()
+        messageStore = {}
         console.log('[WhatsApp] Logged out. Delete config/whatsapp-auth to reconnect.')
       }
     }
@@ -110,22 +145,23 @@ async function connectWhatsApp(socketIO) {
       const jid = msg.key.remoteJid
       const isGroup = jid.endsWith('@g.us')
 
-      let contactName = jid.split('@')[0]
-      try {
-        const contacts = sock.store?.contacts || {}
-        const contact = contacts[jid]
-        if (contact?.name) contactName = contact.name
-        else if (contact?.notify) contactName = contact.notify
-        else if (contact?.verifiedName) contactName = contact.verifiedName
-      } catch (e) {}
+      // For a direct chat show the person; for a group, the group's title with
+      // the sender in front of the message.
+      const senderJid   = isGroup ? msg.key.participant : jid
+      const sender      = personName(senderJid, msg)
+      const contactName = isGroup ? (await groupName(jid)) || 'Group chat' : sender
 
-      const text =
+      const body =
         msg.message?.conversation ||
         msg.message?.extendedTextMessage?.text ||
         msg.message?.imageMessage?.caption ||
         msg.message?.videoMessage?.caption ||
         msg.message?.buttonsResponseMessage?.selectedDisplayText ||
         '[Media]'
+      const text = isGroup ? `${sender}: ${body}` : body
+
+      // Baileys may give a 64-bit Long here, which breaks sorting.
+      const timestamp = Number(msg.messageTimestamp) || Math.floor(Date.now() / 1000)
 
       if (!messageStore[jid]) {
         messageStore[jid] = {
@@ -139,7 +175,7 @@ async function connectWhatsApp(socketIO) {
 
       messageStore[jid].messages.push({
         text,
-        timestamp: msg.messageTimestamp,
+        timestamp,
         fromMe: false
       })
 
@@ -149,19 +185,21 @@ async function connectWhatsApp(socketIO) {
 
       messageStore[jid].unread++
       messageStore[jid].lastMessage = text
-      messageStore[jid].lastTime = msg.messageTimestamp
+      messageStore[jid].lastTime = timestamp
       messageStore[jid].name = contactName
+      messageStore[jid].pushName = isGroup ? null : (msg.pushName || null)
 
       pruneMessageStore()
 
-      console.log(`[WhatsApp] New message from ${contactName}: ${text.substring(0, 40)}`)
+      console.log(`[WhatsApp] New message (${isGroup ? 'group' : 'direct'})`)
 
       if (io) {
         io.emit('whatsapp:message', {
+          id: jid,
           from: contactName,
           text: text.substring(0, 60),
           isGroup,
-          timestamp: msg.messageTimestamp
+          timestamp
         })
       }
     }
@@ -171,17 +209,19 @@ async function connectWhatsApp(socketIO) {
 }
 
 function getMessages() {
-  const contacts = Object.values(messageStore)
+  const chats = Object.values(messageStore)
     .filter(c => c.unread > 0)
     .sort((a, b) => (b.lastTime || 0) - (a.lastTime || 0))
     .slice(0, 8)
 
   return {
-    unread: contacts.reduce((sum, c) => sum + c.unread, 0),
-    contacts: contacts.map(c => ({
+    unread: chats.reduce((sum, c) => sum + c.unread, 0),
+    contacts: chats.map(c => ({
+      id: c.jid,
       name: c.name,
       preview: c.lastMessage || '',
       count: c.unread,
+      time: c.lastTime ? new Date(c.lastTime * 1000).toISOString() : null,
       isGroup: c.isGroup
     })),
     connected: isConnected,
@@ -190,10 +230,18 @@ function getMessages() {
 }
 
 function getMessagesFromContact(contactName) {
-  const entry = Object.values(messageStore).find(c =>
-    c.name.toLowerCase().includes(contactName.toLowerCase()) ||
-    c.jid.includes(contactName)
-  )
+  const q = String(contactName || '').toLowerCase().trim()
+  if (!q) return null
+  const digits = q.replace(/\D/g, '')
+
+  // Newest chat first, exact name before partial, direct chats before groups.
+  const chats = Object.values(messageStore)
+    .sort((a, b) => (a.isGroup - b.isGroup) || ((b.lastTime || 0) - (a.lastTime || 0)))
+  const names = c => [c.name, c.pushName].filter(Boolean).map(n => n.toLowerCase())
+  const entry =
+    chats.find(c => names(c).includes(q)) ||
+    chats.find(c => names(c).some(n => n.includes(q))) ||
+    (digits.length >= 6 ? chats.find(c => c.jid.split('@')[0].endsWith(digits)) : null)
   if (!entry) return null
   return {
     name: entry.name,
@@ -203,7 +251,9 @@ function getMessagesFromContact(contactName) {
 }
 
 function markAsRead(jid) {
-  if (messageStore[jid]) messageStore[jid].unread = 0
+  if (!Object.prototype.hasOwnProperty.call(messageStore, jid)) return
+  messageStore[jid].unread = 0
+  if (io) io.emit('whatsapp:read', { id: jid })
 }
 
 function getConnectionStatus() { return isConnected }

@@ -1,0 +1,56 @@
+/* ============================================
+   Mira — overlays.css
+   Alarm ring, pairing code and live messages. Loaded by every full-page mode
+   (dashboard, workout), so colours fall back when a page has no theme variables.
+   ============================================ */
+
+@keyframes overlayPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+.alarm-overlay,
+.pair-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.96);
+  color: #fff;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 18px;
+}
+
+/* ── Alarm ── */
+.alarm-overlay { display: none; z-index: 95000; }
+.alarm-overlay.active { display: flex; }
+.alarm-ring-icon { color: var(--accent, #f4b183); animation: overlayPulse 1.2s ease-in-out infinite; }
+.alarm-ring-time { font-size: 96px; font-weight: 200; }
+.alarm-ring-label { font-size: 22px; color: var(--muted, rgba(255, 255, 255, 0.78)); }
+.alarm-ring-hint { font-size: 15px; color: var(--dimmer, rgba(255, 255, 255, 0.4)); }
+.alarm-ring-hint span { color: var(--accent, #f4b183); }
+
+/* ── Pairing code (above the setup screen) ── */
+.pair-overlay { display: flex; z-index: 100001; padding: 40px; }
+.pair-title { font-size: 26px; font-weight: 300; }
+.pair-code { font-size: 112px; font-weight: 300; letter-spacing: 0.06em; color: var(--accent, #f4b183); }
+.pair-hint { font-size: 18px; color: var(--muted, rgba(255, 255, 255, 0.78)); max-width: 560px; line-height: 1.5; }
+
+/* ── Live message (workout page) ── */
+.live-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 120px;
+  max-width: 80%;
+  padding: 18px 28px;
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1.45;
+  text-align: center;
+  z-index: 90000;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: none;
+}
+.live-toast.visible { opacity: 1; transform: translate(-50%, 0); }

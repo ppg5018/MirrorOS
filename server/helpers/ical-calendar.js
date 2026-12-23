@@ -11,6 +11,7 @@
 
 const fs   = require('fs')
 const path = require('path')
+const { safeError } = require('../utils/safe-error')
 
 const CONFIG_PATH = path.join(__dirname, '../../config/calendar.json')
 
@@ -52,13 +53,17 @@ async function getTodayEvents({ timeoutMs = 12000 } = {}) {
   const nowMs    = now.getTime()
 
   const out = []
+  let failures = 0
+  let lastError = null
 
   for (const url of urls) {
     let data
     try {
       data = await ical.async.fromURL(url, { timeout: timeoutMs })
     } catch (err) {
-      console.error('[calendar] iCal fetch failed:', err.message)
+      failures++
+      lastError = err
+      console.error('[calendar] iCal fetch failed:', safeError(err))
       continue
     }
 
@@ -102,6 +107,9 @@ async function getTodayEvents({ timeoutMs = 12000 } = {}) {
       }
     }
   }
+
+  // Every feed failed: throw, so callers don't mistake it for a free day.
+  if (failures === urls.length) throw new Error('Could not load the calendar link: ' + safeError(lastError))
 
   out.sort((a, b) => a._ms - b._ms)
   const events = out.map(({ _ms, ...rest }) => rest)

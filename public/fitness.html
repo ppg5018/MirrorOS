@@ -12,7 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500&family=Space+Grotesk:wght@300;400;500&display=swap" rel="stylesheet" />
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/fitness.css" />
+  <link rel="stylesheet" href="css/fitness.css?v=mira-fix1" />
+  <link rel="stylesheet" href="css/overlays.css?v=mira-fix1" />
 </head>
 
 <body>
@@ -152,9 +153,24 @@
       <button class="rest-skip-btn" id="rest-skip-btn">SKIP REST</button>
     </div>
 
-  <!-- Scripts -->
+  <!-- ALARM RING (same ids as the dashboard; driven by alarm-widget.js) -->
+  <div class="alarm-overlay" id="alarm-overlay">
+    <div class="alarm-ring-icon">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2 6M19 3l3 3"/></svg>
+    </div>
+    <div class="alarm-ring-time" id="alarm-ring-time">--:--</div>
+    <div class="alarm-ring-label" id="alarm-ring-label">Alarm</div>
+    <div class="alarm-ring-hint">Tap anywhere or press <span>Esc</span> to stop · press <span>Z</span> or tap <span id="alarm-snooze-btn" role="button" tabindex="0" style="cursor:pointer">"snooze"</span></div>
+  </div>
+
+  <!-- Scripts (order matters: fitness-ui.js creates `socket`) -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="js/fitness-ui.js"></script>
+  <script src="js/viewport.js?v=mira-fix1"></script>
+  <script src="js/fitness-ui.js?v=mira-fix1"></script>
+  <script src="js/media.js?v=mira-fix1"></script>
+  <script src="js/alarm-widget.js?v=mira-fix1"></script>
+  <script src="js/mirror-live.js?v=mira-fix1"></script>
+  <script src="js/pair-overlay.js?v=mira-fix1"></script>
 </body>
 
 </html>

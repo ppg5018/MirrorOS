@@ -7,6 +7,7 @@
 
 const fs   = require('fs')
 const path = require('path')
+const { speakText } = require('./speech')
 
 const STORE = path.join(__dirname, '../config/reminders.json')
 
@@ -34,7 +35,9 @@ function save() {
 
 function announce(message) {
   console.log('[reminder] firing:', message)
-  if (io) io.emit('ai-response', { text: `Reminder: ${message}`, isReminder: true })
+  const text = `Reminder: ${message}`
+  if (io) io.emit('ai-response', { text, isReminder: true })
+  speakText(text)                 // queued, never rejects
 }
 
 function fire(rem) {

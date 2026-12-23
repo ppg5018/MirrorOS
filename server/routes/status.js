@@ -6,8 +6,11 @@ const { isConnected: spotifyConnected, getUserInfo: spotifyUser } = require('../
 const { getConnectionStatus: whatsappConnected } = require('../whatsapp/client')
 const fs   = require('fs')
 const path = require('path')
+const { systemStatus } = require('../utils/system-status')
+const icalCalendar = require('../helpers/ical-calendar')
+const exerciseLib  = require('../fitness/exercise-library')
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   // Google OAuth connection — check if token file exists and auth client initialises
   const auth = getAuthClient()
   const googleConnected = !!auth
@@ -15,11 +18,8 @@ router.get('/', (req, res) => {
   // Fitness data status
   let fitnessStatus = { setupComplete: false, exercisesLoaded: 0, workoutsAvailable: 0 }
   try {
-    const exercisesPath = path.join(__dirname, '../../data/exercises.json')
-    const workoutsDir   = path.join(__dirname, '../../data/workouts')
-    const exercisesLoaded = fs.existsSync(exercisesPath)
-      ? JSON.parse(fs.readFileSync(exercisesPath, 'utf8')).length
-      : 0
+    const workoutsDir     = path.join(__dirname, '../../data/workouts')
+    const exercisesLoaded = exerciseLib.count()
     const workoutsAvailable = fs.existsSync(workoutsDir)
       ? fs.readdirSync(workoutsDir).filter(f => f.endsWith('.json')).length
       : 0
@@ -30,7 +30,10 @@ router.get('/', (req, res) => {
     }
   } catch (e) { /* non-fatal */ }
 
+  const system = await systemStatus()
+
   res.json({
+    system,
     uptime:      process.uptime(),
     memory:      process.memoryUsage(),
     nodeVersion: process.version,
@@ -40,6 +43,8 @@ router.get('/', (req, res) => {
     fitness:     fitnessStatus,
     integrations: {
       google:   { connected: googleConnected,  source: 'google_oauth' },
+      calendar: { connected: icalCalendar.isConfigured() || googleConnected },
+      news:     { connected: !!process.env.NEWSAPI_KEY },
       weather:  { connected: !!process.env.OPENWEATHER_API_KEY },
       claude:   { connected: !!process.env.CLAUDE_API_KEY },
       whatsapp: { connected: whatsappConnected() },

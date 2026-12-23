@@ -1,26 +1,25 @@
 const express = require('express')
 const router = express.Router()
 const fetch = require('node-fetch')
+const { safeError } = require('../utils/safe-error')
 
 let newsCache = { headlines: [], fetchedAt: 0 }
 const CACHE_TTL = 15 * 60 * 1000 // 15 minutes
 
-const MOCK_HEADLINES = [
-  { title: "India GDP grows 7.2% in Q3, beats analyst forecasts", source: "Economic Times" },
-  { title: "ISRO successfully tests Gaganyaan crew module", source: "NDTV" },
-  { title: "Mumbai rains: IMD issues orange alert for weekend", source: "Times of India" }
-]
+// Old headlines are served (marked stale) for a few hours when NewsAPI fails.
+// Headlines are never invented: with nothing real to show the list is empty.
+const STALE_MAX = 6 * 60 * 60 * 1000
 
 router.get('/', async (req, res) => {
   const apiKey = process.env.NEWSAPI_KEY
 
   if (Date.now() - newsCache.fetchedAt < CACHE_TTL && newsCache.headlines.length > 0) {
-    return res.json({ headlines: newsCache.headlines, cached: true })
+    return res.json({ connected: true, headlines: newsCache.headlines, cached: true })
   }
 
   if (!apiKey) {
-    console.log('[news] no API key — returning mock data')
-    return res.json({ headlines: MOCK_HEADLINES, cached: false })
+    console.log('[news] NEWSAPI_KEY not set')
+    return res.json({ connected: false, reason: 'not_configured', headlines: [] })
   }
 
   try {
@@ -44,13 +43,16 @@ router.get('/', async (req, res) => {
 
       newsCache = { headlines, fetchedAt: Date.now() }
       console.log('[news] fetched live headlines from NewsAPI')
-      return res.json({ headlines, cached: false })
+      return res.json({ connected: true, headlines, cached: false })
     }
 
     throw new Error('No articles found in response')
   } catch (err) {
-    console.error('[news] fetch failed:', err.message, '— returning mock')
-    res.json({ headlines: MOCK_HEADLINES, cached: false })
+    console.error('[news] fetch failed:', safeError(err))
+    if (newsCache.headlines.length && Date.now() - newsCache.fetchedAt < STALE_MAX) {
+      return res.json({ connected: true, headlines: newsCache.headlines, cached: true, stale: true })
+    }
+    res.json({ connected: false, reason: 'error', headlines: [] })
   }
 })
 

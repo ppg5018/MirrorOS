@@ -454,9 +454,8 @@
                         <span style="color:#fff;">Mirror</span><span style="color:#4AF0C4;">OS</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:6px;">
-                        <div id="m-status-dot" style="width:6px; height:6px; border-radius:50%; background:#4AF0C4;"
-                            class="dot-glow-teal"></div><span id="m-status-text"
-                            style="font-size:11px; color:#4AF0C4;">Connected</span>
+                        <div id="m-status-dot" style="width:6px; height:6px; border-radius:50%; background:#888;"></div><span id="m-status-text"
+                            style="font-size:11px; color:#888;">Connecting…</span>
                     </div>
                 </div><!-- Scrollable Content -->
                 <div id="m-content" style="overflow-y:auto; height:calc(100% - 104px); padding:12px 16px 16px;">
@@ -468,16 +467,14 @@
                                 Ask the Mirror
                             </div>
                             <div style="display:flex; gap:8px; align-items:center;">
-                                <input type="text" id="m-ai-input" placeholder="Ask Hey Mirror anything..."
+                                <input type="text" id="m-ai-input" placeholder="Ask Mira anything…"
                                     style="flex:1; background:#111; border:1px solid #1A1A1A; border-radius:999px; padding:10px 16px; color:#fff; font-size:13px; outline:none; font-family:'DM Sans',sans-serif;">
                                 <button onclick="sendAIQuery('mobile')"
                                     style="width:36px; height:36px; border-radius:50%; background:#4AF0C4; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                     <i data-lucide="send" style="width:16px; height:16px; color:#000;"></i> </button>
                             </div>
                             <div id="m-ai-response"
-                                style="color:#888; font-size:13px; line-height:1.6; margin-top:12px; min-height:20px;">
-                                Good morning! The weather today is 24°C with clear skies. You have 3 meetings scheduled.
-                            </div>
+                                style="color:#888; font-size:13px; line-height:1.6; margin-top:12px; min-height:20px;"></div>
                         </div><!-- Memory -->
                         <div class="section-card fade-in-d1">
                             <div
@@ -497,66 +494,8 @@
                                             onclick="hideClearConfirm('mobile')">No</span> </span>
                                 </div>
                             </div>
-                            <div style="display:flex; align-items:center; gap:6px; margin-bottom:10px;">
-                                <span style="font-size:12px; color:#888;">3 of 5 exchanges stored</span>
-                                <div style="display:flex; gap:3px; margin-left:auto;">
-                                    <div style="width:6px; height:6px; border-radius:50%; background:#4AF0C4;"></div>
-                                    <div style="width:6px; height:6px; border-radius:50%; background:#4AF0C4;"></div>
-                                    <div style="width:6px; height:6px; border-radius:50%; background:#4AF0C4;"></div>
-                                    <div style="width:6px; height:6px; border-radius:50%; border:1px solid #1A1A1A;">
-                                    </div>
-                                    <div style="width:6px; height:6px; border-radius:50%; border:1px solid #1A1A1A;">
-                                    </div>
-                                </div>
-                            </div>
-                            <div id="m-chat-log"
-                                style="max-height:200px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">
-                                <div>
-                                    <div class="label-caps" style="margin-bottom:2px; text-align:right;">
-                                        You
-                                    </div>
-                                    <div class="chat-bubble chat-user">
-                                        What's the weather today?
-                                    </div>
-                                    <div style="font-size:10px; color:#444; text-align:right; margin-top:2px;">
-                                        8:31 AM
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="label-caps" style="margin-bottom:2px;">
-                                        Mirror
-                                    </div>
-                                    <div class="chat-bubble chat-mirror">
-                                        It's 24°C and sunny in Dubai. UV index is high — consider sunscreen if heading
-                                        out.
-                                    </div>
-                                    <div style="font-size:10px; color:#444; margin-top:2px;">
-                                        8:31 AM
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="label-caps" style="margin-bottom:2px; text-align:right;">
-                                        You
-                                    </div>
-                                    <div class="chat-bubble chat-user">
-                                        Play some lo-fi music
-                                    </div>
-                                    <div style="font-size:10px; color:#444; text-align:right; margin-top:2px;">
-                                        8:33 AM
-                                    </div>
-                                </div>
-                                <div>
-                                    <div class="label-caps" style="margin-bottom:2px;">
-                                        Mirror
-                                    </div>
-                                    <div class="chat-bubble chat-mirror">
-                                        Now playing: Lo-Fi Hip Hop Radio on Spotify 🎵
-                                    </div>
-                                    <div style="font-size:10px; color:#444; margin-top:2px;">
-                                        8:33 AM
-                                    </div>
-                                </div>
-                            </div>
+                            <div data-live="memory-count" style="font-size:12px; color:#888; margin-bottom:10px;"></div>
+                            <div id="m-chat-log" data-live="memory" style="max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
                         </div><!-- Quick Commands -->
                         <div class="section-card fade-in-d2">
                             <div class="label-caps" style="margin-bottom:10px;">
@@ -631,10 +570,7 @@
                                 <div class="label-caps">
                                     Spotify
                                 </div>
-                                <div style="display:flex; align-items:center; gap:4px;">
-                                    <div style="width:6px; height:6px; border-radius:50%; background:#1DB954;"></div>
-                                    <span style="font-size:10px; color:#1DB954;">Connected</span>
-                                </div>
+                                <div data-live="spotify-status" style="display:flex; align-items:center; gap:4px;"></div>
                             </div>
                             <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px;">
                                 <input type="text" placeholder="Search Spotify..."
@@ -652,15 +588,13 @@
                                     <div style="min-width:0;">
                                         <div id="m-music-title"
                                             style="font-size:13px; color:#fff; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                                            Midnight City
+                                            Nothing playing
                                         </div>
-                                        <div id="m-music-artist" style="font-size:11px; color:#888;">
-                                            M83
-                                        </div>
+                                        <div id="m-music-artist" style="font-size:11px; color:#888;"></div>
                                     </div>
                                 </div>
                                 <div class="progress-track" style="margin-bottom:10px;">
-                                    <div id="m-music-progress" class="progress-fill" style="width:45%;"></div>
+                                    <div id="m-music-progress" class="progress-fill" style="width:0%;"></div>
                                 </div>
                                 <div style="display:flex; justify-content:center; gap:20px; align-items:center;">
                                     <button
@@ -743,232 +677,32 @@
                     </div><!-- Status Tab -->
                     <div class="tab-content" data-tab="status" data-device="mobile">
                         <div class="section-card fade-in">
-                            <div class="label-caps" style="margin-bottom:12px;">
-                                System Status
-                            </div>
-                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                                <div style="background:#111; border-radius:10px; padding:12px; text-align:center;">
-                                    <div style="font-size:22px; color:#4AF0C4; font-weight:500;">
-                                        98%
-                                    </div>
-                                    <div style="font-size:10px; color:#444; margin-top:4px;">
-                                        UPTIME
-                                    </div>
-                                </div>
-                                <div style="background:#111; border-radius:10px; padding:12px; text-align:center;">
-                                    <div style="font-size:22px; color:#4A9CF0; font-weight:500;">
-                                        42°C
-                                    </div>
-                                    <div style="font-size:10px; color:#444; margin-top:4px;">
-                                        CPU TEMP
-                                    </div>
-                                </div>
-                                <div style="background:#111; border-radius:10px; padding:12px; text-align:center;">
-                                    <div style="font-size:22px; color:#F0A84A; font-weight:500;">
-                                        1.2GB
-                                    </div>
-                                    <div style="font-size:10px; color:#444; margin-top:4px;">
-                                        RAM USED
-                                    </div>
-                                </div>
-                                <div style="background:#111; border-radius:10px; padding:12px; text-align:center;">
-                                    <div style="font-size:22px; color:#fff; font-weight:500;">
-                                        v3.1
-                                    </div>
-                                    <div style="font-size:10px; color:#444; margin-top:4px;">
-                                        FIRMWARE
-                                    </div>
-                                </div>
-                            </div>
+                            <div class="label-caps" style="margin-bottom:10px;">System Status</div>
+                            <div data-live="system"><div style="font-size:12px; color:#888;">Loading…</div></div>
                         </div>
                         <div class="section-card fade-in-d1">
-                            <div class="label-caps" style="margin-bottom:10px;">
-                                Network
-                            </div>
-                            <div style="display:flex; flex-direction:column; gap:8px;">
-                                <div style="display:flex; justify-content:space-between;"><span
-                                        style="color:#888; font-size:13px;">WiFi</span><span
-                                        style="color:#4AF0C4; font-size:13px;">HomeNetwork_5G</span>
-                                </div>
-                                <div style="display:flex; justify-content:space-between;"><span
-                                        style="color:#888; font-size:13px;">Signal</span><span
-                                        style="color:#4AF0C4; font-size:13px;">Excellent</span>
-                                </div>
-                                <div style="display:flex; justify-content:space-between;"><span
-                                        style="color:#888; font-size:13px;">IP Address</span><span
-                                        style="color:#888; font-size:13px;">192.168.1.42</span>
-                                </div>
-                                <div style="display:flex; justify-content:space-between;"><span
-                                        style="color:#888; font-size:13px;">Latency</span><span
-                                        style="color:#4AF0C4; font-size:13px;">12ms</span>
-                                </div>
-                            </div>
+                            <div class="label-caps" style="margin-bottom:10px;">Network</div>
+                            <div data-live="network"><div style="font-size:12px; color:#888;">Loading…</div></div>
                         </div>
                         <div class="section-card fade-in-d2">
-                            <div class="label-caps" style="margin-bottom:10px;">
-                                Storage
-                            </div>
-                            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-                                <span style="color:#888; font-size:13px;">Used</span> <span
-                                    style="color:#F0A84A; font-size:13px;">12.4 / 32 GB</span>
-                            </div>
-                            <div class="progress-track" style="height:4px;">
-                                <div class="progress-fill" style="width:39%; background:#F0A84A;"></div>
-                            </div>
+                            <div class="label-caps" style="margin-bottom:10px;">Storage</div>
+                            <div data-live="storage"><div style="font-size:12px; color:#888;">Loading…</div></div>
                         </div>
                         <div class="section-card fade-in-d3">
-                            <div class="label-caps" style="margin-bottom:10px;">
-                                Connected Services
-                            </div>
-                            <div style="display:flex; flex-direction:column; gap:8px;">
-                                <div style="display:flex; justify-content:space-between; align-items:center;">
-                                    <span style="color:#888; font-size:13px;">🟢 Spotify</span> <span
-                                        style="color:#1DB954; font-size:11px;">Active</span>
-                                </div>
-                                <div style="height:1px; background:#1A1A1A;"></div>
-                                <div style="display:flex; justify-content:space-between; align-items:center;">
-                                    <span style="color:#888; font-size:13px;">🟢 WhatsApp</span> <span
-                                        style="color:#25D366; font-size:11px;">Active</span>
-                                </div>
-                                <div style="height:1px; background:#1A1A1A;"></div>
-                                <div style="display:flex; justify-content:space-between; align-items:center;">
-                                    <span style="color:#888; font-size:13px;">🟢 Google Calendar</span>
-                                    <div style="display:flex;align-items:center;gap:8px;">
-                                        <span style="color:#4A9CF0; font-size:11px;">Active</span>
-                                        <button onclick="reconnectGoogle(this)" style="background:#1a1a1a;border:1px solid #333;color:#aaa;font-size:10px;padding:3px 8px;border-radius:6px;cursor:pointer;">Reconnect</button>
-                                    </div>
-                                </div>
-                                <div style="height:1px; background:#1A1A1A;"></div>
-                                <div style="display:flex; justify-content:space-between; align-items:center;">
-                                    <span style="color:#888; font-size:13px;">⚪ HomeKit</span> <span
-                                        style="color:#444; font-size:11px;">Inactive</span>
-                                </div>
-                            </div>
+                            <div class="label-caps" style="margin-bottom:10px;">Connected Services</div>
+                            <div data-live="services"><div style="font-size:12px; color:#888;">Loading…</div></div>
                         </div>
                     </div><!-- Fitness Tab -->
                     <div class="tab-content" data-tab="fitness" data-device="mobile">
                         <div class="section-card fade-in">
-                            <div class="label-caps" style="margin-bottom:12px;">
-                                Today's Activity
-                            </div>
-                            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
-                                <div style="background:#111; border-radius:10px; padding:12px; text-align:center;">
-                                    <div style="font-size:20px; color:#4AF0C4; font-weight:500;">
-                                        8,421
-                                    </div>
-                                    <div style="font-size:10px; color:#444; margin-top:4px;">
-                                        STEPS
-                                    </div>
-                                </div>
-                                <div style="background:#111; border-radius:10px; padding:12px; text-align:center;">
-                                    <div style="font-size:20px; color:#F0A84A; font-weight:500;">
-                                        342
-                                    </div>
-                                    <div style="font-size:10px; color:#444; margin-top:4px;">
-                                        KCAL
-                                    </div>
-                                </div>
-                                <div style="background:#111; border-radius:10px; padding:12px; text-align:center;">
-                                    <div style="font-size:20px; color:#4A9CF0; font-weight:500;">
-                                        72
-                                    </div>
-                                    <div style="font-size:10px; color:#444; margin-top:4px;">
-                                        BPM
-                                    </div>
-                                </div>
-                            </div>
+                            <div class="label-caps" style="margin-bottom:10px;">Today's Workouts</div>
+                            <div data-live="fit-today"><div style="font-size:12px; color:#888;">Loading…</div></div>
                         </div>
-                        <div class="section-card fade-in-d1">
-                            <div class="label-caps" style="margin-bottom:10px;">
-                                Weekly Goals
-                            </div>
-                            <div style="display:flex; flex-direction:column; gap:10px;">
-                                <div>
-                                    <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-                                        <span style="font-size:12px; color:#888;">Steps</span> <span
-                                            style="font-size:12px; color:#4AF0C4;">84%</span>
-                                    </div>
-                                    <div class="progress-track" style="height:4px;">
-                                        <div class="progress-fill" style="width:84%;"></div>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-                                        <span style="font-size:12px; color:#888;">Active Minutes</span> <span
-                                            style="font-size:12px; color:#F0A84A;">62%</span>
-                                    </div>
-                                    <div class="progress-track" style="height:4px;">
-                                        <div class="progress-fill" style="width:62%; background:#F0A84A;"></div>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-                                        <span style="font-size:12px; color:#888;">Hydration</span> <span
-                                            style="font-size:12px; color:#4A9CF0;">45%</span>
-                                    </div>
-                                    <div class="progress-track" style="height:4px;">
-                                        <div class="progress-fill" style="width:45%; background:#4A9CF0;"></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div><!-- Start Workout -->
+<!-- Start Workout -->
                         <div class="section-card fade-in-d2">
-                            <div class="label-caps" style="margin-bottom:10px;">
-                                Start Workout
-                            </div>
-                            <div
-                                style="display:flex; gap:10px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px;">
-                                <div
-                                    style="width:140px; height:160px; background:#0F0F0F; border:1px solid #1A1A1A; border-radius:10px; padding:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer; text-align:center;">
-                                    <div style="font-size:24px; margin-bottom:6px;">
-                                        ⚡
-                                    </div>
-                                    <div style="font-size:12px; color:#fff; font-weight:500;">
-                                        HIIT Circuit
-                                    </div>
-                                    <div style="font-size:9px; color:#888; margin-top:3px;">
-                                        25 min
-                                    </div>
-                                    <div
-                                        style="display:inline-block; background:#4AF0C4; color:#000; font-size:8px; padding:2px 6px; border-radius:999px; margin-top:6px; font-weight:500; text-transform:uppercase; letter-spacing:0.5px;">
-                                        Beginner
-                                    </div>
-                                </div>
-                                <div
-                                    style="width:140px; height:160px; background:#0F0F0F; border:1px solid #1A1A1A; border-radius:10px; padding:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer; text-align:center;">
-                                    <div style="font-size:24px; margin-bottom:6px;">
-                                        💪
-                                    </div>
-                                    <div style="font-size:12px; color:#fff; font-weight:500;">
-                                        Upper Body
-                                    </div>
-                                    <div style="font-size:9px; color:#888; margin-top:3px;">
-                                        30 min
-                                    </div>
-                                    <div
-                                        style="display:inline-block; background:#F0A84A; color:#000; font-size:8px; padding:2px 6px; border-radius:999px; margin-top:6px; font-weight:500; text-transform:uppercase; letter-spacing:0.5px;">
-                                        Intermediate
-                                    </div>
-                                </div>
-                                <div
-                                    style="width:140px; height:160px; background:#0F0F0F; border:1px solid #1A1A1A; border-radius:10px; padding:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer; text-align:center;">
-                                    <div style="font-size:24px; margin-bottom:6px;">
-                                        🔥
-                                    </div>
-                                    <div style="font-size:12px; color:#fff; font-weight:500;">
-                                        Core Crusher
-                                    </div>
-                                    <div style="font-size:9px; color:#888; margin-top:3px;">
-                                        20 min
-                                    </div>
-                                    <div
-                                        style="display:inline-block; background:#F04A4A; color:#fff; font-size:8px; padding:2px 6px; border-radius:999px; margin-top:6px; font-weight:500; text-transform:uppercase; letter-spacing:0.5px;">
-                                        Advanced
-                                    </div>
-                                </div>
-                            </div><button
-                                style="width:100%; padding:10px; background:#4AF0C4; border:none; border-radius:999px; color:#000; font-size:12px; font-weight:500; cursor:pointer; font-family:'DM Sans',sans-serif;">
-                                Start on Mirror </button>
+                            <div class="label-caps" style="margin-bottom:10px;">Start Workout</div>
+                            <div data-live="workouts" style="display:flex; gap:10px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px;"><div style="font-size:12px; color:#888;">Loading…</div></div>
+                            <button data-start-workout style="width:100%; padding:10px; background:#4AF0C4; border:none; border-radius:999px; color:#000; font-size:12px; font-weight:500; cursor:pointer; font-family:'DM Sans',sans-serif;">Start on Mirror</button>
                         </div><!-- Build Custom Workout -->
                         <div class="section-card fade-in-d3">
                             <div class="label-caps" style="margin-bottom:10px;">
@@ -1036,201 +770,8 @@
                                 Save Workout </button>
                         </div><!-- History -->
                         <div class="section-card fade-in-d4">
-                            <div class="label-caps" style="margin-bottom:10px;">
-                                History
-                            </div>
-                            <div
-                                style="background:#111; border-radius:10px; padding:12px; display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                                <div style="display:flex; align-items:center; gap:12px;">
-                                    <div style="font-size:26px;">
-                                        🔥
-                                    </div>
-                                    <div>
-                                        <div class="font-mono" style="font-size:28px; color:#4AF0C4; font-weight:700;">
-                                            5
-                                        </div>
-                                        <div
-                                            style="font-size:9px; color:#888; margin-top:1px; text-transform:uppercase; letter-spacing:0.5px;">
-                                            Day Streak
-                                        </div>
-                                    </div>
-                                </div>
-                                <div style="display:flex; flex-direction:column; gap:6px; text-align:right;">
-                                    <div>
-                                        <div style="font-size:14px; color:#4AF0C4; font-weight:500;">
-                                            4
-                                        </div>
-                                        <div
-                                            style="font-size:8px; color:#888; text-transform:uppercase; letter-spacing:0.5px;">
-                                            Workouts
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size:14px; color:#F0A84A; font-weight:500;">
-                                            186
-                                        </div>
-                                        <div
-                                            style="font-size:8px; color:#888; text-transform:uppercase; letter-spacing:0.5px;">
-                                            Minutes
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size:14px; color:#F04A4A; font-weight:500;">
-                                            1,240
-                                        </div>
-                                        <div
-                                            style="font-size:8px; color:#888; text-transform:uppercase; letter-spacing:0.5px;">
-                                            Calories
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="background:#111; border-radius:10px; padding:12px; margin-bottom:10px;">
-                                <div class="label-caps" style="margin-bottom:10px;">
-                                    This Week
-                                </div>
-                                <div
-                                    style="display:flex; align-items:flex-end; justify-content:space-around; height:100px; gap:3px;">
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:30px; background:#444; border-radius:3px;"></div>
-                                        <div style="font-size:8px; color:#888; margin-top:4px;">
-                                            Mon
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:50px; background:#4AF0C4; border-radius:3px;">
-                                        </div>
-                                        <div style="font-size:8px; color:#888; margin-top:4px;">
-                                            Tue
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:65px; background:#4AF0C4; border-radius:3px;">
-                                        </div>
-                                        <div style="font-size:8px; color:#888; margin-top:4px;">
-                                            Wed
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:35px; background:#444; border-radius:3px;"></div>
-                                        <div style="font-size:8px; color:#888; margin-top:4px;">
-                                            Thu
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:60px; background:#4AF0C4; border-radius:3px;">
-                                        </div>
-                                        <div style="font-size:8px; color:#888; margin-top:4px;">
-                                            Fri
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:55px; background:#4AF0C4; border-radius:3px;">
-                                        </div>
-                                        <div style="font-size:8px; color:#888; margin-top:4px;">
-                                            Sat
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div
-                                            style="width:100%; height:70px; background:#4AF0C4; border-radius:3px; box-shadow:0 0 6px rgba(74,240,196,0.2);">
-                                        </div>
-                                        <div style="font-size:8px; color:#4AF0C4; margin-top:4px; font-weight:500;">
-                                            Sun
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="display:flex; flex-direction:column; gap:0;">
-                                <div
-                                    style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #1A1A1A;">
-                                    <div>
-                                        <div style="font-size:10px; color:#888;">
-                                            Today
-                                        </div>
-                                        <div style="font-size:12px; color:#fff; margin-top:1px;">
-                                            HIIT Circuit
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; align-items:center; gap:8px;">
-                                        <div style="text-align:right;">
-                                            <div style="font-size:11px; color:#888;">
-                                                25 min
-                                            </div>
-                                            <div style="font-size:10px; color:#F0A84A; font-weight:500;">
-                                                285 cal
-                                            </div>
-                                        </div><i data-lucide="check"
-                                            style="width:16px; height:16px; color:#4AF0C4;"></i>
-                                    </div>
-                                </div>
-                                <div
-                                    style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #1A1A1A;">
-                                    <div>
-                                        <div style="font-size:10px; color:#888;">
-                                            Yesterday
-                                        </div>
-                                        <div style="font-size:12px; color:#fff; margin-top:1px;">
-                                            Upper Body
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; align-items:center; gap:8px;">
-                                        <div style="text-align:right;">
-                                            <div style="font-size:11px; color:#888;">
-                                                32 min
-                                            </div>
-                                            <div style="font-size:10px; color:#F0A84A; font-weight:500;">
-                                                318 cal
-                                            </div>
-                                        </div><i data-lucide="check"
-                                            style="width:16px; height:16px; color:#4AF0C4;"></i>
-                                    </div>
-                                </div>
-                                <div
-                                    style="display:flex; justify-content:space-between; align-items:center; padding:10px 0;">
-                                    <div>
-                                        <div style="font-size:10px; color:#888;">
-                                            2 days ago
-                                        </div>
-                                        <div style="font-size:12px; color:#fff; margin-top:1px;">
-                                            Yoga Flow
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; align-items:center; gap:8px;">
-                                        <div style="text-align:right;">
-                                            <div style="font-size:11px; color:#888;">
-                                                38 min
-                                            </div>
-                                            <div style="font-size:10px; color:#F0A84A; font-weight:500;">
-                                                186 cal
-                                            </div>
-                                        </div><i data-lucide="check"
-                                            style="width:16px; height:16px; color:#4AF0C4;"></i>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="section-card fade-in-d4">
-                            <div class="label-caps" style="margin-bottom:10px;">
-                                Mirror Display
-                            </div>
-                            <div style="display:flex; flex-direction:column; gap:0;">
-                                <div
-                                    style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #1A1A1A;">
-                                    <span style="font-size:13px; color:#888;">Show Steps on Mirror</span>
-                                    <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
-                                </div>
-                                <div
-                                    style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #1A1A1A;">
-                                    <span style="font-size:13px; color:#888;">Show Heart Rate</span>
-                                    <div class="toggle-switch active" onclick="this.classList.toggle('active')"></div>
-                                </div>
-                                <div
-                                    style="display:flex; justify-content:space-between; align-items:center; padding:10px 0;">
-                                    <span style="font-size:13px; color:#888;">Show Calories</span>
-                                    <div class="toggle-switch" onclick="this.classList.toggle('active')"></div>
-                                </div>
-                            </div>
+                            <div class="label-caps" style="margin-bottom:10px;">History</div>
+                            <div data-live="fit-history"><div style="font-size:12px; color:#888;">Loading…</div></div>
                         </div>
                     </div>
                     <!-- Screensaver / Wallpapers Tab (mobile) -->
@@ -1345,9 +886,8 @@
                             <span style="color:#fff;">Mirror</span><span style="color:#4AF0C4;">OS</span>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px; margin-top:8px;">
-                            <div style="width:6px; height:6px; border-radius:50%; background:#4AF0C4;"
-                                class="dot-glow-teal"></div><span
-                                style="font-size:11px; color:#4AF0C4;">Connected</span>
+                            <div id="d-status-dot" style="width:6px; height:6px; border-radius:50%; background:#888;"></div><span id="d-status-text"
+                                style="font-size:11px; color:#888;">Connecting…</span>
                         </div>
                     </div>
                     <div style="padding:12px 0; flex:1;">
@@ -1377,12 +917,7 @@
                         </div>
                     </div>
                     <div style="padding:16px 20px; border-top:1px solid #1A1A1A;">
-                        <div style="font-size:10px; color:#444;">
-                            MirrorOS v3.1.0
-                        </div>
-                        <div style="font-size:10px; color:#444; margin-top:2px;">
-                            © 2025
-                        </div>
+                        <div data-live="version" style="font-size:10px; color:#888;">MirrorOS</div>
                     </div>
                 </div><!-- Desktop Content -->
                 <div style="flex:1; overflow-y:auto; padding:24px;">
@@ -1396,7 +931,7 @@
                                         Ask the Mirror
                                     </div>
                                     <div style="display:flex; gap:8px; align-items:center;">
-                                        <input type="text" id="d-ai-input" placeholder="Ask Hey Mirror anything..."
+                                        <input type="text" id="d-ai-input" placeholder="Ask Mira anything…"
                                             style="flex:1; background:#111; border:1px solid #1A1A1A; border-radius:999px; padding:10px 16px; color:#fff; font-size:13px; outline:none; font-family:'DM Sans',sans-serif;">
                                         <button onclick="sendAIQuery('desktop')"
                                             style="width:36px; height:36px; border-radius:50%; background:#4AF0C4; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
@@ -1404,10 +939,7 @@
                                         </button>
                                     </div>
                                     <div id="d-ai-response"
-                                        style="color:#888; font-size:13px; line-height:1.6; margin-top:12px;">
-                                        Good morning! The weather today is 24°C with clear skies. You have 3 meetings
-                                        scheduled.
-                                    </div>
+                                        style="color:#888; font-size:13px; line-height:1.6; margin-top:12px;"></div>
                                 </div><!-- Quick Commands -->
                                 <div class="section-card fade-in-d1">
                                     <div class="label-caps" style="margin-bottom:10px;">
@@ -1449,95 +981,9 @@
                                                     onclick="hideClearConfirm('desktop')">No</span> </span>
                                         </div>
                                     </div>
-                                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:10px;">
-                                        <span style="font-size:12px; color:#888;">3 of 5 exchanges stored</span>
-                                        <div style="display:flex; gap:3px; margin-left:auto;">
-                                            <div style="width:6px; height:6px; border-radius:50%; background:#4AF0C4;">
-                                            </div>
-                                            <div style="width:6px; height:6px; border-radius:50%; background:#4AF0C4;">
-                                            </div>
-                                            <div style="width:6px; height:6px; border-radius:50%; background:#4AF0C4;">
-                                            </div>
-                                            <div
-                                                style="width:6px; height:6px; border-radius:50%; border:1px solid #1A1A1A;">
-                                            </div>
-                                            <div
-                                                style="width:6px; height:6px; border-radius:50%; border:1px solid #1A1A1A;">
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div
-                                        style="display:flex; flex-direction:column; gap:8px; overflow-y:auto; max-height:400px;">
-                                        <div>
-                                            <div class="label-caps" style="margin-bottom:2px; text-align:right;">
-                                                You
-                                            </div>
-                                            <div class="chat-bubble chat-user">
-                                                What's the weather today?
-                                            </div>
-                                            <div style="font-size:10px; color:#444; text-align:right; margin-top:2px;">
-                                                8:31 AM
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <div class="label-caps" style="margin-bottom:2px;">
-                                                Mirror
-                                            </div>
-                                            <div class="chat-bubble chat-mirror">
-                                                It's 24°C and sunny in Dubai. UV index is high — consider sunscreen if
-                                                heading out.
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:2px;">
-                                                8:31 AM
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <div class="label-caps" style="margin-bottom:2px; text-align:right;">
-                                                You
-                                            </div>
-                                            <div class="chat-bubble chat-user">
-                                                Play some lo-fi music
-                                            </div>
-                                            <div style="font-size:10px; color:#444; text-align:right; margin-top:2px;">
-                                                8:33 AM
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <div class="label-caps" style="margin-bottom:2px;">
-                                                Mirror
-                                            </div>
-                                            <div class="chat-bubble chat-mirror">
-                                                Now playing: Lo-Fi Hip Hop Radio on Spotify 🎵
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:2px;">
-                                                8:33 AM
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <div class="label-caps" style="margin-bottom:2px; text-align:right;">
-                                                You
-                                            </div>
-                                            <div class="chat-bubble chat-user">
-                                                Show my schedule for today
-                                            </div>
-                                            <div style="font-size:10px; color:#444; text-align:right; margin-top:2px;">
-                                                8:35 AM
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <div class="label-caps" style="margin-bottom:2px;">
-                                                Mirror
-                                            </div>
-                                            <div class="chat-bubble chat-mirror">
-                                                You have 3 meetings: 10am standup, 2pm design review, 4pm 1:1 with Alex.
-                                                No conflicts detected.
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:2px;">
-                                                8:35 AM
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                                    <div data-live="memory-count" style="font-size:12px; color:#888; margin-bottom:10px;"></div>
+                            <div id="d-chat-log" data-live="memory" style="max-height:400px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+                        </div>
                             </div>
                         </div>
                     </div><!-- Desktop Controls Tab -->
@@ -1591,10 +1037,7 @@
                                         <div class="label-caps">
                                             Spotify
                                         </div>
-                                        <div style="display:flex; align-items:center; gap:4px;">
-                                            <div style="width:6px; height:6px; border-radius:50%; background:#1DB954;">
-                                            </div><span style="font-size:10px; color:#1DB954;">Connected</span>
-                                        </div>
+                                        <div data-live="spotify-status" style="display:flex; align-items:center; gap:4px;"></div>
                                     </div>
                                     <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px;">
                                         <input type="text" placeholder="Search Spotify..."
@@ -1612,15 +1055,13 @@
                                             </div>
                                             <div>
                                                 <div id="d-music-title" style="font-size:13px; color:#fff; font-weight:500;">
-                                                    Midnight City
+                                                    Nothing playing
                                                 </div>
-                                                <div id="d-music-artist" style="font-size:11px; color:#888;">
-                                                    M83
-                                                </div>
+                                                <div id="d-music-artist" style="font-size:11px; color:#888;"></div>
                                             </div>
                                         </div>
                                         <div class="progress-track" style="margin-bottom:10px;">
-                                            <div id="d-music-progress" class="progress-fill" style="width:45%;"></div>
+                                            <div id="d-music-progress" class="progress-fill" style="width:0%;"></div>
                                         </div>
                                         <div
                                             style="display:flex; justify-content:center; gap:20px; align-items:center;">
@@ -1707,315 +1148,35 @@
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
                             <div>
                                 <div class="section-card fade-in">
-                                    <div class="label-caps" style="margin-bottom:12px;">
-                                        System Status
-                                    </div>
-                                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                                        <div
-                                            style="background:#111; border-radius:10px; padding:16px; text-align:center;">
-                                            <div style="font-size:28px; color:#4AF0C4; font-weight:500;">
-                                                98%
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:4px;">
-                                                UPTIME
-                                            </div>
-                                        </div>
-                                        <div
-                                            style="background:#111; border-radius:10px; padding:16px; text-align:center;">
-                                            <div style="font-size:28px; color:#4A9CF0; font-weight:500;">
-                                                42°C
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:4px;">
-                                                CPU TEMP
-                                            </div>
-                                        </div>
-                                        <div
-                                            style="background:#111; border-radius:10px; padding:16px; text-align:center;">
-                                            <div style="font-size:28px; color:#F0A84A; font-weight:500;">
-                                                1.2GB
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:4px;">
-                                                RAM USED
-                                            </div>
-                                        </div>
-                                        <div
-                                            style="background:#111; border-radius:10px; padding:16px; text-align:center;">
-                                            <div style="font-size:28px; color:#fff; font-weight:500;">
-                                                v3.1
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:4px;">
-                                                FIRMWARE
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                            <div class="label-caps" style="margin-bottom:10px;">System Status</div>
+                            <div data-live="system"><div style="font-size:12px; color:#888;">Loading…</div></div>
+                        </div>
                                 <div class="section-card fade-in-d1">
-                                    <div class="label-caps" style="margin-bottom:10px;">
-                                        Storage
-                                    </div>
-                                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-                                        <span style="color:#888; font-size:13px;">Used</span> <span
-                                            style="color:#F0A84A; font-size:13px;">12.4 / 32 GB</span>
-                                    </div>
-                                    <div class="progress-track" style="height:4px;">
-                                        <div class="progress-fill" style="width:39%; background:#F0A84A;"></div>
-                                    </div>
-                                </div>
+                            <div class="label-caps" style="margin-bottom:10px;">Storage</div>
+                            <div data-live="storage"><div style="font-size:12px; color:#888;">Loading…</div></div>
+                        </div>
                             </div>
                             <div>
                                 <div class="section-card fade-in">
-                                    <div class="label-caps" style="margin-bottom:10px;">
-                                        Network
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; gap:10px;">
-                                        <div style="display:flex; justify-content:space-between;"><span
-                                                style="color:#888; font-size:13px;">WiFi</span><span
-                                                style="color:#4AF0C4; font-size:13px;">HomeNetwork_5G</span>
-                                        </div>
-                                        <div style="display:flex; justify-content:space-between;"><span
-                                                style="color:#888; font-size:13px;">Signal</span><span
-                                                style="color:#4AF0C4; font-size:13px;">Excellent</span>
-                                        </div>
-                                        <div style="display:flex; justify-content:space-between;"><span
-                                                style="color:#888; font-size:13px;">IP Address</span><span
-                                                style="color:#888; font-size:13px;">192.168.1.42</span>
-                                        </div>
-                                        <div style="display:flex; justify-content:space-between;"><span
-                                                style="color:#888; font-size:13px;">Latency</span><span
-                                                style="color:#4AF0C4; font-size:13px;">12ms</span>
-                                        </div>
-                                    </div>
-                                </div>
+                            <div class="label-caps" style="margin-bottom:10px;">Network</div>
+                            <div data-live="network"><div style="font-size:12px; color:#888;">Loading…</div></div>
+                        </div>
                                 <div class="section-card fade-in-d1">
-                                    <div class="label-caps" style="margin-bottom:10px;">
-                                        Connected Services
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; gap:10px;">
-                                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                                            <span style="color:#888; font-size:13px;">🟢 Spotify</span><span
-                                                style="color:#1DB954; font-size:11px;">Active</span>
-                                        </div>
-                                        <div style="height:1px; background:#1A1A1A;"></div>
-                                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                                            <span style="color:#888; font-size:13px;">🟢 WhatsApp</span><span
-                                                style="color:#25D366; font-size:11px;">Active</span>
-                                        </div>
-                                        <div style="height:1px; background:#1A1A1A;"></div>
-                                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                                            <span style="color:#888; font-size:13px;">🟢 Google Calendar</span><span
-                                                style="color:#4A9CF0; font-size:11px;">Active</span>
-                                        </div>
-                                        <div style="height:1px; background:#1A1A1A;"></div>
-                                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                                            <span style="color:#888; font-size:13px;">⚪ HomeKit</span><span
-                                                style="color:#444; font-size:11px;">Inactive</span>
-                                        </div>
-                                    </div>
-                                </div>
+                            <div class="label-caps" style="margin-bottom:10px;">Connected Services</div>
+                            <div data-live="services"><div style="font-size:12px; color:#888;">Loading…</div></div>
+                        </div>
                             </div>
                         </div>
                     </div><!-- Desktop Fitness Tab -->
                     <div class="tab-content" data-tab="fitness" data-device="desktop">
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-                            <div>
-                                <div class="section-card fade-in">
-                                    <div class="label-caps" style="margin-bottom:12px;">
-                                        Today's Activity
-                                    </div>
-                                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
-                                        <div
-                                            style="background:#111; border-radius:10px; padding:16px; text-align:center;">
-                                            <div style="font-size:24px; color:#4AF0C4; font-weight:500;">
-                                                8,421
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:4px;">
-                                                STEPS
-                                            </div>
-                                        </div>
-                                        <div
-                                            style="background:#111; border-radius:10px; padding:16px; text-align:center;">
-                                            <div style="font-size:24px; color:#F0A84A; font-weight:500;">
-                                                342
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:4px;">
-                                                KCAL
-                                            </div>
-                                        </div>
-                                        <div
-                                            style="background:#111; border-radius:10px; padding:16px; text-align:center;">
-                                            <div style="font-size:24px; color:#4A9CF0; font-weight:500;">
-                                                72
-                                            </div>
-                                            <div style="font-size:10px; color:#444; margin-top:4px;">
-                                                BPM
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="section-card fade-in-d1">
-                                    <div class="label-caps" style="margin-bottom:10px;">
-                                        Mirror Display
-                                    </div>
-                                    <div style="display:flex; flex-direction:column;">
-                                        <div
-                                            style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #1A1A1A;">
-                                            <span style="font-size:13px; color:#888;">Show Steps on Mirror</span>
-                                            <div class="toggle-switch active" onclick="this.classList.toggle('active')">
-                                            </div>
-                                        </div>
-                                        <div
-                                            style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #1A1A1A;">
-                                            <span style="font-size:13px; color:#888;">Show Heart Rate</span>
-                                            <div class="toggle-switch active" onclick="this.classList.toggle('active')">
-                                            </div>
-                                        </div>
-                                        <div
-                                            style="display:flex; justify-content:space-between; align-items:center; padding:10px 0;">
-                                            <span style="font-size:13px; color:#888;">Show Calories</span>
-                                            <div class="toggle-switch" onclick="this.classList.toggle('active')"></div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div>
-                                <div class="section-card fade-in" style="height:100%;">
-                                    <div class="label-caps" style="margin-bottom:10px;">
-                                        Weekly Goals
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; gap:16px;">
-                                        <div>
-                                            <div
-                                                style="display:flex; justify-content:space-between; margin-bottom:6px;">
-                                                <span style="font-size:13px; color:#888;">Steps</span> <span
-                                                    style="font-size:13px; color:#4AF0C4;">84%</span>
-                                            </div>
-                                            <div class="progress-track" style="height:6px;">
-                                                <div class="progress-fill" style="width:84%;"></div>
-                                            </div>
-                                            <div style="font-size:11px; color:#444; margin-top:4px;">
-                                                58,947 / 70,000 steps
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <div
-                                                style="display:flex; justify-content:space-between; margin-bottom:6px;">
-                                                <span style="font-size:13px; color:#888;">Active Minutes</span> <span
-                                                    style="font-size:13px; color:#F0A84A;">62%</span>
-                                            </div>
-                                            <div class="progress-track" style="height:6px;">
-                                                <div class="progress-fill" style="width:62%; background:#F0A84A;"></div>
-                                            </div>
-                                            <div style="font-size:11px; color:#444; margin-top:4px;">
-                                                186 / 300 minutes
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <div
-                                                style="display:flex; justify-content:space-between; margin-bottom:6px;">
-                                                <span style="font-size:13px; color:#888;">Hydration</span> <span
-                                                    style="font-size:13px; color:#4A9CF0;">45%</span>
-                                            </div>
-                                            <div class="progress-track" style="height:6px;">
-                                                <div class="progress-fill" style="width:45%; background:#4A9CF0;"></div>
-                                            </div>
-                                            <div style="font-size:11px; color:#444; margin-top:4px;">
-                                                4.5 / 10 glasses
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <div
-                                                style="display:flex; justify-content:space-between; margin-bottom:6px;">
-                                                <span style="font-size:13px; color:#888;">Sleep Quality</span> <span
-                                                    style="font-size:13px; color:#fff;">78%</span>
-                                            </div>
-                                            <div class="progress-track" style="height:6px;">
-                                                <div class="progress-fill" style="width:78%; background:#888;"></div>
-                                            </div>
-                                            <div style="font-size:11px; color:#444; margin-top:4px;">
-                                                Avg 6.8 hrs / 8 hrs target
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                        <div class="section-card fade-in">
+                            <div class="label-caps" style="margin-bottom:10px;">Today's Workouts</div>
+                            <div data-live="fit-today"><div style="font-size:12px; color:#888;">Loading…</div></div>
                         </div><!-- Start Workout -->
                         <div class="section-card fade-in-d2">
-                            <div class="label-caps" style="margin-bottom:12px;">
-                                Start Workout
-                            </div>
-                            <div
-                                style="display:flex; gap:12px; overflow-x:auto; padding-bottom:8px; margin-bottom:12px;">
-                                <div style="width:160px; height:200px; background:#0F0F0F; border:1px solid #1A1A1A; border-radius:12px; padding:16px; display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer; transition:all 0.2s;"
-                                    onmouseover="this.style.borderColor='#4AF0C4'"
-                                    onmouseout="this.style.borderColor='#1A1A1A'">
-                                    <div style="font-size:28px; margin-bottom:8px;">
-                                        ⚡
-                                    </div>
-                                    <div style="font-size:14px; color:#fff; font-weight:500; text-align:center;">
-                                        HIIT Circuit
-                                    </div>
-                                    <div style="font-size:10px; color:#888; margin-top:4px;">
-                                        25 min
-                                    </div>
-                                    <div
-                                        style="display:inline-block; background:#4AF0C4; color:#000; font-size:9px; padding:3px 8px; border-radius:999px; margin-top:8px; font-weight:500; text-transform:uppercase; letter-spacing:1px;">
-                                        Beginner
-                                    </div>
-                                </div>
-                                <div style="width:160px; height:200px; background:#0F0F0F; border:1px solid #1A1A1A; border-radius:12px; padding:16px; display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer; transition:all 0.2s;"
-                                    onmouseover="this.style.borderColor='#4AF0C4'"
-                                    onmouseout="this.style.borderColor='#1A1A1A'">
-                                    <div style="font-size:28px; margin-bottom:8px;">
-                                        💪
-                                    </div>
-                                    <div style="font-size:14px; color:#fff; font-weight:500; text-align:center;">
-                                        Upper Body
-                                    </div>
-                                    <div style="font-size:10px; color:#888; margin-top:4px;">
-                                        30 min
-                                    </div>
-                                    <div
-                                        style="display:inline-block; background:#F0A84A; color:#000; font-size:9px; padding:3px 8px; border-radius:999px; margin-top:8px; font-weight:500; text-transform:uppercase; letter-spacing:1px;">
-                                        Intermediate
-                                    </div>
-                                </div>
-                                <div style="width:160px; height:200px; background:#0F0F0F; border:1px solid #1A1A1A; border-radius:12px; padding:16px; display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer; transition:all 0.2s;"
-                                    onmouseover="this.style.borderColor='#4AF0C4'"
-                                    onmouseout="this.style.borderColor='#1A1A1A'">
-                                    <div style="font-size:28px; margin-bottom:8px;">
-                                        🔥
-                                    </div>
-                                    <div style="font-size:14px; color:#fff; font-weight:500; text-align:center;">
-                                        Core Crusher
-                                    </div>
-                                    <div style="font-size:10px; color:#888; margin-top:4px;">
-                                        20 min
-                                    </div>
-                                    <div
-                                        style="display:inline-block; background:#F04A4A; color:#fff; font-size:9px; padding:3px 8px; border-radius:999px; margin-top:8px; font-weight:500; text-transform:uppercase; letter-spacing:1px;">
-                                        Advanced
-                                    </div>
-                                </div>
-                                <div style="width:160px; height:200px; background:#0F0F0F; border:1px solid #1A1A1A; border-radius:12px; padding:16px; display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer; transition:all 0.2s;"
-                                    onmouseover="this.style.borderColor='#4AF0C4'"
-                                    onmouseout="this.style.borderColor='#1A1A1A'">
-                                    <div style="font-size:28px; margin-bottom:8px;">
-                                        🧘
-                                    </div>
-                                    <div style="font-size:14px; color:#fff; font-weight:500; text-align:center;">
-                                        Yoga Flow
-                                    </div>
-                                    <div style="font-size:10px; color:#888; margin-top:4px;">
-                                        40 min
-                                    </div>
-                                    <div
-                                        style="display:inline-block; background:#4AF0C4; color:#000; font-size:9px; padding:3px 8px; border-radius:999px; margin-top:8px; font-weight:500; text-transform:uppercase; letter-spacing:1px;">
-                                        Beginner
-                                    </div>
-                                </div>
-                            </div><button
-                                style="width:100%; padding:12px; background:#4AF0C4; border:none; border-radius:999px; color:#000; font-size:13px; font-weight:500; cursor:pointer; font-family:'DM Sans',sans-serif;">
-                                Start on Mirror </button>
+                            <div class="label-caps" style="margin-bottom:10px;">Start Workout</div>
+                            <div data-live="workouts" style="display:flex; gap:10px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px;"><div style="font-size:12px; color:#888;">Loading…</div></div>
+                            <button data-start-workout style="width:100%; padding:10px; background:#4AF0C4; border:none; border-radius:999px; color:#000; font-size:12px; font-weight:500; cursor:pointer; font-family:'DM Sans',sans-serif;">Start on Mirror</button>
                         </div><!-- Build Custom Workout -->
                         <div class="section-card fade-in-d3">
                             <div class="label-caps" style="margin-bottom:12px;">
@@ -2090,179 +1251,8 @@
                                 Save Workout </button>
                         </div><!-- History -->
                         <div class="section-card fade-in-d4">
-                            <div class="label-caps" style="margin-bottom:12px;">
-                                History
-                            </div>
-                            <div
-                                style="background:#111; border-radius:12px; padding:16px; display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                                <div style="display:flex; align-items:center; gap:16px;">
-                                    <div style="font-size:32px;">
-                                        🔥
-                                    </div>
-                                    <div>
-                                        <div class="font-mono" style="font-size:32px; color:#4AF0C4; font-weight:700;">
-                                            5
-                                        </div>
-                                        <div
-                                            style="font-size:10px; color:#888; margin-top:2px; text-transform:uppercase; letter-spacing:1px;">
-                                            Day Streak
-                                        </div>
-                                    </div>
-                                </div>
-                                <div style="display:flex; flex-direction:column; gap:8px; text-align:right;">
-                                    <div>
-                                        <div style="font-size:16px; color:#4AF0C4; font-weight:500;">
-                                            4
-                                        </div>
-                                        <div
-                                            style="font-size:9px; color:#888; text-transform:uppercase; letter-spacing:1px;">
-                                            Workouts
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size:16px; color:#F0A84A; font-weight:500;">
-                                            186
-                                        </div>
-                                        <div
-                                            style="font-size:9px; color:#888; text-transform:uppercase; letter-spacing:1px;">
-                                            Minutes
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size:16px; color:#F04A4A; font-weight:500;">
-                                            1,240
-                                        </div>
-                                        <div
-                                            style="font-size:9px; color:#888; text-transform:uppercase; letter-spacing:1px;">
-                                            Calories
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="background:#111; border-radius:12px; padding:16px; margin-bottom:12px;">
-                                <div class="label-caps" style="margin-bottom:12px;">
-                                    This Week
-                                </div>
-                                <div
-                                    style="display:flex; align-items:flex-end; justify-content:space-around; height:120px; gap:4px;">
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:40px; background:#444; border-radius:4px;"></div>
-                                        <div style="font-size:9px; color:#888; margin-top:6px;">
-                                            Mon
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:60px; background:#4AF0C4; border-radius:4px;">
-                                        </div>
-                                        <div style="font-size:9px; color:#888; margin-top:6px;">
-                                            Tue
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:80px; background:#4AF0C4; border-radius:4px;">
-                                        </div>
-                                        <div style="font-size:9px; color:#888; margin-top:6px;">
-                                            Wed
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:44px; background:#444; border-radius:4px;"></div>
-                                        <div style="font-size:9px; color:#888; margin-top:6px;">
-                                            Thu
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:72px; background:#4AF0C4; border-radius:4px;">
-                                        </div>
-                                        <div style="font-size:9px; color:#888; margin-top:6px;">
-                                            Fri
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div style="width:100%; height:68px; background:#4AF0C4; border-radius:4px;">
-                                        </div>
-                                        <div style="font-size:9px; color:#888; margin-top:6px;">
-                                            Sat
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; flex-direction:column; align-items:center; flex:1;">
-                                        <div
-                                            style="width:100%; height:84px; background:#4AF0C4; border-radius:4px; box-shadow:0 0 8px rgba(74,240,196,0.3);">
-                                        </div>
-                                        <div style="font-size:9px; color:#4AF0C4; margin-top:6px; font-weight:500;">
-                                            Sun
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="display:flex; flex-direction:column; gap:0;">
-                                <div
-                                    style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #1A1A1A;">
-                                    <div>
-                                        <div style="font-size:11px; color:#888;">
-                                            Today · Sunday
-                                        </div>
-                                        <div style="font-size:13px; color:#fff; margin-top:2px;">
-                                            HIIT Circuit
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; align-items:center; gap:12px;">
-                                        <div style="text-align:right;">
-                                            <div style="font-size:12px; color:#888;">
-                                                25 min
-                                            </div>
-                                            <div style="font-size:11px; color:#F0A84A; font-weight:500;">
-                                                285 cal
-                                            </div>
-                                        </div><i data-lucide="check"
-                                            style="width:18px; height:18px; color:#4AF0C4;"></i>
-                                    </div>
-                                </div>
-                                <div
-                                    style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #1A1A1A;">
-                                    <div>
-                                        <div style="font-size:11px; color:#888;">
-                                            Yesterday · Saturday
-                                        </div>
-                                        <div style="font-size:13px; color:#fff; margin-top:2px;">
-                                            Upper Body
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; align-items:center; gap:12px;">
-                                        <div style="text-align:right;">
-                                            <div style="font-size:12px; color:#888;">
-                                                32 min
-                                            </div>
-                                            <div style="font-size:11px; color:#F0A84A; font-weight:500;">
-                                                318 cal
-                                            </div>
-                                        </div><i data-lucide="check"
-                                            style="width:18px; height:18px; color:#4AF0C4;"></i>
-                                    </div>
-                                </div>
-                                <div
-                                    style="display:flex; justify-content:space-between; align-items:center; padding:12px 0;">
-                                    <div>
-                                        <div style="font-size:11px; color:#888;">
-                                            2 days ago · Friday
-                                        </div>
-                                        <div style="font-size:13px; color:#fff; margin-top:2px;">
-                                            Yoga Flow
-                                        </div>
-                                    </div>
-                                    <div style="display:flex; align-items:center; gap:12px;">
-                                        <div style="text-align:right;">
-                                            <div style="font-size:12px; color:#888;">
-                                                38 min
-                                            </div>
-                                            <div style="font-size:11px; color:#F0A84A; font-weight:500;">
-                                                186 cal
-                                            </div>
-                                        </div><i data-lucide="check"
-                                            style="width:18px; height:18px; color:#4AF0C4;"></i>
-                                    </div>
-                                </div>
-                            </div>
+                            <div class="label-caps" style="margin-bottom:10px;">History</div>
+                            <div data-live="fit-history"><div style="font-size:12px; color:#888;">Loading…</div></div>
                         </div>
                     </div>
                     <!-- Desktop Screensaver / Wallpapers Tab -->
@@ -2427,11 +1417,7 @@
             document.getElementById(device[0] + '-clear-btn').style.display = '';
             document.getElementById(device[0] + '-clear-confirm').classList.remove('show');
         }
-        function clearMemory(device) {
-            const log = document.getElementById(device[0] + '-chat-log');
-            if (log) log.innerHTML = '<div style="text-align:center; color:#444; font-size:12px; padding:20px;">Memory cleared</div>';
-            hideClearConfirm(device);
-        }
+        // clearMemory() lives in the socket script block below.
 
         // Init
         renderWidgets('m-widgets');
@@ -2441,7 +1427,7 @@
         // Element SDK
         const defaultConfig = {
             app_title: 'MirrorOS',
-            ai_placeholder: 'Ask Hey Mirror anything...',
+            ai_placeholder: 'Ask Mira anything…',
             announce_placeholder: 'Type announcement...',
             background_color: '#000000',
             surface_color: '#0A0A0A',
@@ -2737,55 +1723,6 @@
     }
   }
 
-  // ─── Status Refresh ──────────────────────────────────────────
-  async function refreshStatus() {
-    try {
-      const res = await fetch('/api/status');
-      const data = await res.json();
-      if (!data.integrations) return;
-      const services = {
-        'Spotify': data.integrations.spotify?.connected,
-        'WhatsApp': data.integrations.whatsapp?.connected,
-        'Google Calendar': data.integrations.google?.connected,
-        'Weather': data.integrations.weather?.connected,
-        'Claude AI': data.integrations.claude?.connected,
-      };
-      document.querySelectorAll('.section-card').forEach(card => {
-        card.querySelectorAll('div[style*="justify-content:space-between"]').forEach(row => {
-          Object.entries(services).forEach(([name, connected]) => {
-            if (row.textContent.includes(name) && connected !== undefined) {
-              const spans = row.querySelectorAll('span');
-              spans.forEach(s => {
-                if (['Active','Inactive'].includes(s.textContent.trim())) {
-                  s.textContent = connected ? 'Active' : 'Inactive';
-                  s.style.color = connected ? '#4AF0C4' : '#444';
-                }
-              });
-            }
-          });
-        });
-      });
-    } catch(e) { /* silent */ }
-  }
-
-  // ─── Fitness History ─────────────────────────────────────────
-  async function refreshFitnessHistory() {
-    try {
-      const res = await fetch('/api/fitness/stats');
-      const data = await res.json();
-      if (data.streak !== undefined) {
-        document.querySelectorAll('[id^="streak-count"]').forEach(el => {
-          el.textContent = data.streak;
-        });
-      }
-      if (data.totalWorkouts !== undefined) {
-        document.querySelectorAll('[id^="total-workouts"]').forEach(el => {
-          el.textContent = data.totalWorkouts;
-        });
-      }
-    } catch(e) { /* silent */ }
-  }
-
   // ─── Planner: Calendar + Tasks + Alarms ──────────────────────
   const PLANNER_PREFIXES = ['m', 'd'];
   const plannerCache = { m: { tasks: [], alarms: [] }, d: { tasks: [], alarms: [] } };
@@ -2820,6 +1757,11 @@
     try {
       const data = await fetch('/api/calendar').then(r => r.json());
       const events = data.events || [];
+      if (data.connected === false) {
+        el.innerHTML = '<div style="font-size:12px; color:#888; padding:6px 0;">' +
+          (data.reason === 'not_connected' ? 'Calendar is not connected. Add it in setup.' : 'Couldn’t load your calendar.') + '</div>';
+        return;
+      }
       if (!events.length) {
         el.innerHTML = '<div style="font-size:12px; color:#555; padding:6px 0;">Nothing scheduled today.</div>';
         return;
@@ -2843,6 +1785,7 @@
     if (!el) return;
     try {
       const data = await fetch('/api/tasks').then(r => r.json());
+      if (data.connected === false) throw new Error('Google Tasks unavailable');
       renderTasks(prefix, data.tasks || []);
     } catch (e) {
       el.innerHTML = '<div style="font-size:12px; color:#F04A4A;">Couldn’t load tasks.</div>';
@@ -2892,11 +1835,12 @@
     const t = plannerCache[prefix].tasks[i];
     if (!t || t.done) return;
     try {
-      await fetch('/api/tasks', {
+      const res = await fetch('/api/tasks', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: t.text })
       });
+      if (!res.ok) throw new Error();
       plannerToast('Task done');
       PLANNER_PREFIXES.forEach(loadTasks);
     } catch (e) { plannerToast('Update failed', false); }
@@ -2906,11 +1850,12 @@
     const t = plannerCache[prefix].tasks[i];
     if (!t) return;
     try {
-      await fetch('/api/tasks', {
+      const res = await fetch('/api/tasks', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: t.text })
       });
+      if (!res.ok) throw new Error();
       plannerToast('Task removed');
       PLANNER_PREFIXES.forEach(loadTasks);
     } catch (e) { plannerToast('Delete failed', false); }
@@ -3006,8 +1951,9 @@
   window.switchTab = function(el) {
     if (_origSwitchTab) _origSwitchTab(el);
     const tab = el.dataset.tab;
-    if (tab === 'status') refreshStatus();
-    if (tab === 'fitness') refreshFitnessHistory();
+    if (tab === 'status') companionLive.loadStatus();
+    if (tab === 'fitness') { companionLive.loadFitness(); companionLive.loadWorkouts(); }
+    if (tab === 'ai') companionLive.loadMemory();
     if (tab === 'controls') loadPhotoGrid();
     if (tab === 'planner') loadPlanner('m');
   };
@@ -3016,8 +1962,9 @@
   window.switchDesktopTab = function(el) {
     if (_origSwitchDesktopTab) _origSwitchDesktopTab(el);
     const tab = el.dataset.tab;
-    if (tab === 'status') refreshStatus();
-    if (tab === 'fitness') refreshFitnessHistory();
+    if (tab === 'status') companionLive.loadStatus();
+    if (tab === 'fitness') { companionLive.loadFitness(); companionLive.loadWorkouts(); }
+    if (tab === 'ai') companionLive.loadMemory();
     if (tab === 'controls') loadPhotoGrid();
     if (tab === 'planner') loadPlanner('d');
   };
@@ -3027,15 +1974,15 @@
     try {
       const res = await fetch('/api/spotify/now-playing');
       const data = await res.json();
-      if (data.title) {
+      if (res.ok) {
         ['m', 'd'].forEach(prefix => {
           const titleEl = document.getElementById(prefix + '-music-title');
           const artistEl = document.getElementById(prefix + '-music-artist');
           const progressEl = document.getElementById(prefix + '-music-progress');
-          if (titleEl) titleEl.textContent = data.title;
+          if (titleEl) titleEl.textContent = data.title || 'Nothing playing';
           if (artistEl) artistEl.textContent = data.artist || '';
-          if (progressEl && data.progress !== undefined && data.duration) {
-            progressEl.style.width = Math.round((data.progress / data.duration) * 100) + '%';
+          if (progressEl) {
+            progressEl.style.width = (data.duration ? Math.round((data.progress / data.duration) * 100) : 0) + '%';
           }
         });
       }
@@ -3076,59 +2023,13 @@
     try {
       await fetch('/api/voice/history/clear', { method: 'POST' });
     } catch(e) { /* silent */ }
-    const log = document.getElementById(device[0] + '-chat-log');
-    if (log) log.innerHTML = '<div style="text-align:center;color:#444;font-size:12px;padding:20px;">Memory cleared</div>';
+    companionLive.loadMemory();
     if (window.hideClearConfirm) hideClearConfirm(device);
   };
 
-  // ─── Fitness: Start on Mirror ────────────────────────────────
-  const workoutNameToId = {
-    'HIIT Circuit': 'hiit-circuit',
-    'Upper Body': 'upper-body-strength',
-    'Core Crusher': 'core-crusher',
-    'Yoga Flow': 'morning-yoga',
-    'Morning Yoga': 'morning-yoga',
-    '5-Minute Quickie': '5-minute-quickie',
-    'Full Body HIIT': 'hiit-circuit'
-  };
-
-  document.querySelectorAll('button').forEach(btn => {
-    if (btn.textContent.trim() === 'Start on Mirror') {
-      btn.addEventListener('click', async () => {
-        // Find the workout name from the nearest card
-        const card = btn.closest('.section-card');
-        let workoutId = 'hiit-circuit';
-        if (card) {
-          // Look for a selected (active border) workout card, or the first one
-          const selected = card.querySelector('[style*="border-color:#4AF0C4"]') ||
-                           card.querySelector('[style*="border: 1px solid #4AF0C4"]');
-          const nameEl = selected
-            ? selected.querySelector('div[style*="color:#fff"]')
-            : card.querySelector('div[style*="color:#fff"][style*="font-weight"]');
-          if (nameEl) {
-            const name = nameEl.textContent.trim();
-            workoutId = workoutNameToId[name] || name.toLowerCase().replace(/\s+/g, '-');
-          }
-        }
-        try {
-          await fetch('/api/fitness/start', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ workoutId })
-          });
-        } catch(e) { /* silent */ }
-        const orig = btn.textContent;
-        btn.textContent = 'Starting...';
-        btn.style.background = '#5EE8C0';
-        setTimeout(() => { btn.textContent = orig; btn.style.background = '#4AF0C4'; }, 2000);
-      });
-    }
-  });
-
-  refreshStatus();
-
 })();
 </script>
+<script src="/js/companion-live.js?v=mira-fix1"></script>
 
 <script>
 // ── Screensaver / Wallpapers tab ─────────────────────────────

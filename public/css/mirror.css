@@ -760,25 +760,6 @@ body.state-responding .orb-wave span { animation-duration: .6s; }
 }
 .quote-author-line:has(span:empty) { display: none; }
 
-/* ══════════════ ALARM RING OVERLAY ══════════════ */
-.alarm-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 95000;
-  background: rgba(0, 0, 0, 0.96);
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-}
-.alarm-overlay.active { display: flex; }
-.alarm-ring-icon { color: var(--accent); animation: miraPulse 1.2s ease-in-out infinite; }
-.alarm-ring-time { font-size: 96px; font-weight: 200; }
-.alarm-ring-label { font-size: 22px; color: var(--muted); }
-.alarm-ring-hint { font-size: 15px; color: var(--dimmer); }
-.alarm-ring-hint span { color: var(--accent); }
-
 /* ══════════════ Misc ══════════════ */
 .briefing-active { border-color: rgba(244, 177, 131, 0.55) !important; }
 #briefing-indicator {
